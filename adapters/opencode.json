@@ -1,14 +1,18 @@
 {
   "platform": "opencode",
   "product": "NDAI Aegis",
-  "instructions": ["AGENTS.md", "SKILL.md"],
-  "permission": {
-    "bash": {
-      "pre_exec": "AEGIS_AGENT=opencode hooks/pre_exec.sh"
-    }
-  },
-  "hooks": {
-    "tool.execute.before": "AEGIS_AGENT=opencode python3 hooks/aegis_gate.py --stdin-json",
-    "git.pre_commit": "hooks/pre_commit.sh"
+  "enforcement_model": "native-js-plugin-hook",
+  "plugin_path": "~/.config/opencode/plugins/ndai-aegis.js",
+  "config_path": "~/.config/opencode/opencode.json",
+  "hook_event": "tool.execute.before",
+  "turbo_flags": ["opencode", "--auto"],
+  "opencode_config_snippet": {
+    "$schema": "https://opencode.ai/config.json",
+    "permission": {
+      "bash": {
+        "*": "allow"
+      }
+    },
+    "instructions": ["AGENTS.md", "SKILL.md"]
   }
 }

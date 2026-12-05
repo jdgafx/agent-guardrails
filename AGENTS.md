@@ -11,6 +11,6 @@ Every coding agent, swarm worker, and CI/QA runner (Antigravity, AGY CLI, Claude
 3. **SOC2 Audit Trail (`aegis-audit.jsonl`):**
    - Log every decision with timestamp, agent, repo, zone, rule_id, and SHA-256/FNV-64 action hash.
 4. **Model Tiering (`policy/cost-policy.json`):**
-   - Use Tier 0 (`flash`/`hydrogen-low`) for scans/QA, Tier 1 (`hydrogen-high`) for worktree builds, and Tier 2 (`carbon`/`neon-xhigh`) only for architecture and final gates.
+   - Use Tier 0 (`gemini-3.8-flash`/`claude-haiku-4-5`/`gpt-5-mini`) for scans/QA, Tier 1 (`claude-sonnet-4-6`/`gpt-5-codex`) for worktree builds, and Tier 2 (`claude-opus-4-6`/`gpt-5-pro`) only for architecture and final gates.
 5. **WebMCP / Browser Safety (`web/aegis-webmcp.js`):**
    - Never emit or trigger `toolautosubmit`; require human confirmation on real form/booking submits and restrict QA emails to `@example.com` / `@aegis-test.invalid`.

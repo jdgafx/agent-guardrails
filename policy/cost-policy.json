@@ -1,6 +1,6 @@
 {
   "product": "NDAI Aegis",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "Declarative multi-model cost-tiering & concurrency routing policy for 30-50 agent autonomous fleets.",
   "fleet_bounds": {
     "max_parallel_agents": 50,
@@ -13,7 +13,7 @@
   "tiers": {
     "tier_0_scout": {
       "label": "Tier 0 — Fast Scout & QA",
-      "models": ["gemini-flash", "hydrogen-low", "gpt-5-mini", "haiku"],
+      "models": ["gemini-3.8-flash", "claude-haiku-4-5", "gpt-5-mini"],
       "use_cases": [
         "repo_scan_and_grep",
         "log_and_ledger_triage",
@@ -27,7 +27,7 @@
     },
     "tier_1_builder": {
       "label": "Tier 1 — Worktree Builder",
-      "models": ["hydrogen-high", "sonnet", "gpt-5-codex"],
+      "models": ["claude-sonnet-4-6", "gpt-5-codex", "gemini-3.8-flash"],
       "use_cases": [
         "feature_implementation",
         "adapter_and_hook_coding",
@@ -35,12 +35,12 @@
         "isolated_worktree_refactor"
       ],
       "max_cost_per_task_usd": 0.75,
-      "fallback_on_quota": "hydrogen-medium",
+      "fallback_on_quota": "next_in_tier",
       "safety_downgrade_allowed": false
     },
     "tier_2_architect": {
       "label": "Tier 2 — Architecture & Final Gate",
-      "models": ["carbon", "neon-xhigh", "opus", "gpt-5-pro"],
+      "models": ["claude-opus-4-6", "gpt-5-pro"],
       "use_cases": [
         "system_architecture",
         "adversarial_security_audit",

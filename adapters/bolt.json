@@ -2,9 +2,11 @@
   "platform": "bolt",
   "aliases": ["bolt.new"],
   "product": "NDAI Aegis",
-  "agent_instructions": "AGENTS.md",
-  "pre_command_gate": "AEGIS_AGENT=bolt hooks/pre_exec.sh",
+  "enforcement_model": "repo-instruction-git-pre-commit-and-webmcp",
+  "repo_files": [".bolt/prompt", "AGENTS.md", ".agents/skills/ndai-aegis/SKILL.md", ".git/hooks/pre-commit"],
+  "agent_instructions": ".bolt/prompt",
   "pre_commit_gate": "hooks/pre_commit.sh",
   "webmcp_browser_guard": "web/aegis-webmcp.js",
-  "disallow_toolautosubmit": true
+  "disallow_toolautosubmit": true,
+  "notes": "Bolt.new runs in a browser WebContainer without local host CLI pre-exec hooks; enforced via .bolt/prompt, git pre-commit, and continuous WebMCP MutationObserver DOM guard."
 }

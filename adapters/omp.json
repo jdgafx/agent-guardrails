@@ -1,11 +1,10 @@
 {
   "platform": "omp",
   "product": "NDAI Aegis",
-  "orchestrator_instructions": "AGENTS.md",
+  "enforcement_model": "native-ts-extension-hook",
+  "extension_path": "~/.omp/agent/extensions/ndai-aegis.ts",
+  "cost_overlay_path": "~/.omp/agent/aegis-cost-overlay.yml",
+  "turbo_flags": ["omp", "--plan-yolo", "--prewalk"],
   "cost_policy": "policy/cost-policy.json",
-  "worker_hooks": {
-    "pre_exec": "AEGIS_AGENT=omp hooks/pre_exec.sh",
-    "pre_tool": "AEGIS_AGENT=omp python3 hooks/aegis_gate.py --stdin-json",
-    "pre_commit": "hooks/pre_commit.sh"
-  }
+  "pre_commit": "hooks/pre_commit.sh"
 }

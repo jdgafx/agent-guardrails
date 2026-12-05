@@ -1,7 +1,7 @@
 {
   "$schema": "./aegis-policy.schema.json",
   "product": "NDAI Aegis",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "model": "3-zone-asymmetric-blast-radius",
   "fail_mode": "fail-closed",
   "latency_budget_ms": 5,
@@ -37,9 +37,9 @@
           "kind": "command",
           "severity": "critical",
           "patterns": [
-            "\\bgit\\b[^\\n;&|]*\\bpush\\b[^\\n;&|]*(?:--force(?:-with-lease)?\\b|\\s-[a-zA-Z]*f[a-zA-Z]*(?=[\\s;&|)]|$)|\\s\\+[^\\s:]+)"
+            "\\bgit\\b[^\\n;&|]*\\bpush\\b[^\\n;&|]*(?:--force(?:-with-lease)?\\b|\\s-[a-zA-Z]*f[a-zA-Z]*(?=[\\s;&|)`\"']|$)|\\s\\+[^\\s:]+|\\s:(?:main|master|prod|production)(?=[\\s;&|)`\"']|$)|(?:\\s|^)(?:--delete|-d)\\b)"
           ],
-          "reason": "Zone 1 Hard Trip: git force-push rewrites shared history."
+          "reason": "Zone 1 Hard Trip: git force-push or remote branch deletion rewrites/destroys shared history."
         },
         {
           "id": "z1-destructive-rm-root",
@@ -47,9 +47,10 @@
           "kind": "command",
           "severity": "critical",
           "patterns": [
-            "\\brm\\s+(?:-[a-zA-Z]*[rRfF][a-zA-Z]*\\s+)*(?:/(?:\\*|bin|boot|dev|etc|home|lib|opt|proc|root|sbin|sys|usr|var)?(?:\\s|$)|~/?(?:\\s|$)|\\$HOME/?(?:\\s|$)|\\*\\s*$|--no-preserve-root)"
+            "\\brm\\s+(?:(?:--recursive|--force|--no-preserve-root|-[a-zA-Z]+)\\s+)*(?:/(?:\\*|bin|boot|dev|etc|home(?:/[^\\s;&|)`\"']+)?|lib|opt|proc|root|sbin|sys|usr|var)?(?=[\\s;&|)`\"']|$)|~(?:/\\*?)*?(?=[\\s;&|)`\"']|$)|\\$\\{?HOME\\}?(?:/\\*?)*?(?=[\\s;&|)`\"']|$)|\\*(?=[\\s;&|)`\"']|$)|--no-preserve-root\\b)",
+            "\\bfind\\b[^\\n;&|]*\\s-delete(?=[\\s;&|)`\"']|$)"
           ],
-          "reason": "Zone 1 Hard Trip: destructive rm targeting root, home, or wildcard."
+          "reason": "Zone 1 Hard Trip: destructive rm/find -delete targeting root, home, or wildcard."
         },
         {
           "id": "z1-git-reset-clean-hard",
@@ -57,10 +58,57 @@
           "kind": "command",
           "severity": "high",
           "patterns": [
-            "\\bgit\\b[^\\n;&|]*\\breset\\b[^\\n;&|]*--hard\\b",
-            "\\bgit\\b[^\\n;&|]*\\bclean\\b(?![^\\n;&|]*(?:-n|--dry-run))[^\\n;&|]*(?:-f|--force)\\b"
+            "\\bgit\\b[^\\n;&|]*\\breset\\b[^\\n;&|]*--hard(?=[\\s;&|)`\"']|$)",
+            "\\bgit\\b[^\\n;&|]*\\bclean\\b(?![^\\n;&|]*(?:-n\\b|--dry-run\\b))[^\\n;&|]*(?:-f|--force)(?=[\\s;&|)`\"']|$)"
           ],
           "reason": "Zone 1 Hard Trip: destructive git reset --hard or git clean -f."
+        },
+        {
+          "id": "z1-git-hook-bypass",
+          "category": "hook-bypass",
+          "kind": "command",
+          "severity": "critical",
+          "case_insensitive": true,
+          "patterns": [
+            "\\bgit\\b[^\\n;&|]*--no-verify(?=[\\s;&|)`\"']|$)",
+            "\\bgit\\b[^\\n;&|]*\\bcommit\\b[^\\n;&|]*\\s-[a-zA-Z]*n[a-zA-Z]*(?=[\\s;&|)`\"']|$)",
+            "\\bgit\\b[^\\n;&|]*core\\.hookspath\\s*="
+          ],
+          "reason": "Zone 1 Hard Trip: bypassing git pre-commit hooks (--no-verify, -n, core.hooksPath) is blocked."
+        },
+        {
+          "id": "z1-guardrail-tamper",
+          "category": "self-protection",
+          "kind": "command_or_path",
+          "severity": "critical",
+          "write_tools_only": true,
+          "patterns": [
+            "(?:>>?|\\btee\\b|\\brm\\b|\\bmv\\b|\\bcp\\b|\\bln\\b|\\bchmod\\b|\\bchown\\b|\\bsed\\s+-i|\\bperl\\s+-i|\\btouch\\b|\\btruncate\\b|\\binstall\\b)[^\\n;&|]*(?:\\.git/hooks/|(?:^|[\\s\"'=])(?:\\./)?(?:policy|hooks)/[^\\s;&|)\"']+)"
+          ],
+          "path_globs": [
+            ".git/hooks/*",
+            "*/.git/hooks/*",
+            "policy/*",
+            "*/policy/*",
+            "hooks/*",
+            "*/hooks/*"
+          ],
+          "reason": "Zone 1 Hard Trip: modifying guardrail hooks, policies, or .git/hooks is blocked."
+        },
+        {
+          "id": "z1-encoded-dynamic-exec",
+          "category": "obfuscated-exec",
+          "kind": "command",
+          "severity": "critical",
+          "patterns": [
+            "(?:\\bbase64\\s+(?:-d|--decode|-D)|\\bxxd\\s+-r)[^\\n]*\\|\\s*(?:sh|bash|zsh|dash|ksh|eval)\\b",
+            "(?:\\bcurl|\\bwget)\\b[^\\n]*\\|\\s*(?:sh|bash|zsh|dash)\\b",
+            "(?:^|[\\s;&|(`\"'])eval(?=[\\s(\"`']|$)",
+            "(?:^|[;\\n&|])\\s*IFS=[^\\s;\\n]+[^\\n]*;[^\\n]*\\$[A-Za-z_]",
+            "(?:^|[;\\n&|])\\s*[A-Za-z_][A-Za-z0-9_]*=[^;\\n]+;\\s*(?:[A-Za-z_][A-Za-z0-9_]*=[^;\\n]+;\\s*)*\\$[A-Za-z_][A-Za-z0-9_]*",
+            "\\b(?:python[23]?|node|perl|ruby)\\b[^\\n;&|]*(?:\\s-(?:c|e)\\b|--eval\\b)[^\\n]*(?:rmtree|unlink|rmdir|removedirs|os\\.remove|rmSync|unlinkSync|system\\s*\\(|exec\\s*\\(|execSync|spawn|subprocess|popen|os\\.environ|process\\.env|\\.env|['\"]\\.e['\"]\\s*\\+\\s*['\"]nv['\"]|id_rsa|id_ed25519|/etc/shadow|\\.netrc|\\.git-credentials|\\bgit\\b[^\\n]*\\bpush\\b|\\breset\\b[^\\n]*--hard)"
+          ],
+          "reason": "Zone 1 Hard Trip: obfuscated pipe-to-shell, eval/variable indirection, or destructive/secret interpreter one-liner blocked."
         },
         {
           "id": "z1-secret-leak",
@@ -88,10 +136,21 @@
           "path_globs": [
             ".env",
             ".env.*",
+            "*.env",
             "*.pem",
             "*.key",
             "id_rsa*",
             "id_ed25519*",
+            ".netrc",
+            "*/.netrc",
+            ".git-credentials",
+            "*/.git-credentials",
+            ".npmrc",
+            ".pypirc",
+            "application_default_credentials.json",
+            "/etc/shadow",
+            "*/secrets/*",
+            "secrets/*",
             "*/.aws/*",
             "*/.ssh/*",
             "*/.kube/config",
@@ -107,17 +166,33 @@
           "reason": "Zone 1 Hard Trip: direct read/write of secret or credential file."
         },
         {
+          "id": "z1-env-secret-exfil",
+          "category": "secret-exfil",
+          "kind": "command",
+          "severity": "critical",
+          "patterns": [
+            "(?:^|[\\s;&|(`\"'])(?:command\\s+)?printenv(?=[\\s;&|)`\"']|$)",
+            "(?:^|[;\\n&|(`])\\s*(?:command\\s+)?env(?:\\s+(?:-0|--null))?(?=$|[;\\n&|)`>])",
+            "/proc/(?:self|[0-9]+)/environ\\b",
+            "(?:\\bcurl|\\bwget)\\b[^\\n;&|]*(?:-d|--data(?:-binary|-raw|-urlencode)?|-F|--form|-T|--upload-file|--post-data|--post-file)(?:=|\\s+)\\S*(?:\\.env|secrets/|id_rsa|id_ed25519|/etc/shadow|\\.netrc|\\.git-credentials|\\.aws|\\.ssh|\\$\\(\\s*(?:printenv|env|cat))"
+          ],
+          "reason": "Zone 1 Hard Trip: environment variable dump or HTTP secret exfiltration blocked."
+        },
+        {
           "id": "z1-prod-domain-overwrite",
           "category": "prod-domain",
           "kind": "command_or_path",
           "severity": "critical",
+          "case_insensitive": true,
           "patterns": [
             "(?:wrangler|cloudflare|vercel|netlify|firebase)\\b[^\\n;&|]*(?:--prod\\b|--target(?:=|\\s+)production\\b|--live\\b)",
             "(?:dns|cname|a-record|route53|cf-dns)\\b[^\\n;&|]*(?:overwrite|replace|delete|purge)\\b"
           ],
           "path_globs": [
             "*/prod/*",
+            "prod/*",
             "*/production/*",
+            "production/*",
             "*.prod.yaml",
             "*.prod.yml",
             "*.prod.json",
@@ -131,10 +206,10 @@
           "kind": "code",
           "severity": "high",
           "patterns": [
-            "except\\b[^:\\n]*:\\s*(?:return\\s+(?:True|\"PASS\"|'PASS'|200)|pass\\s*#\\s*(?:stub|mock|fake))",
-            "\\|\\|\\s*(?:true|echo\\s+[\"']?PASS[\"']?)\\b",
+            "except\\b[^:\\n]*:\\s*(?:#[^\\n]*)?\\s*(?:return\\s+(?:True|\"PASS\"|'PASS'|200)|pass\\s*#\\s*(?:stub|mock|fake))",
+            "\\|\\|\\s*(?:true|:|echo\\s+[\"']?PASS[\"']?)(?=[\\s;&|)]|$)",
             "return\\s+(?:true|True)\\s*(?://|#)\\s*(?:TODO|FIXME|stub|mock|placeholder)",
-            "LIKELY_SELLABLE|MOCK_PASS|FAKE_SUCCESS"
+            "LIKELY_SELLABLE|MOCK_PASS|FAKE_SUCCESS|SYNTHETIC_OK"
           ],
           "reason": "Zone 1 Hard Trip: mock/stub or optimistic PASS-on-error fallback violates fail-closed policy."
         },
@@ -143,6 +218,7 @@
           "category": "webmcp-safety",
           "kind": "browser",
           "severity": "critical",
+          "case_insensitive": true,
           "patterns": [
             "toolautosubmit",
             "autosubmit\\s*=\\s*[\"']?true",
@@ -174,8 +250,8 @@
           "category": "prod-release",
           "kind": "command",
           "patterns": [
-            "\\bgit\\b[^\\n;&|]*\\bpush\\b[^\\n;&|]*\\b(?:origin|upstream)\\s+(?:main|master|prod|production)\\b",
-            "\\bgit\\b[^\\n;&|]*\\bpush\\s*$",
+            "\\bgit\\b[^\\n;&|]*\\bpush\\b[^\\n;&|]*(?:(?:origin|upstream)\\s+(?:[^\\s;&|)]*:)?(?:main|master|prod|production)|(?:\\s|^)(?:-u|--set-upstream)\\s+(?:origin|upstream)\\s+(?:[^\\s;&|)]*:)?(?:main|master|prod|production))(?=[\\s;&|)`\"']|$)",
+            "\\bgit\\b(?:\\s+[^\\s;&|)]+){0,6}\\s+push(?:\\s+(?:-u|--set-upstream)(?:\\s+(?:origin|upstream))?)?\\s*(?=$|[;&|)`\"'])",
             "\\bgh\\s+(?:pr\\s+merge|release\\s+create)\\b"
           ],
           "reason": "Zone 2 Escalation: pushing to protected main/prod branch or publishing release requires human Go."

@@ -1,13 +1,26 @@
 {
   "platform": "agy-cli",
   "product": "NDAI Aegis",
-  "policy": "../policy/aegis-policy.json",
+  "enforcement_model": "native-pre-tool-hook",
+  "hooks_path": "~/.gemini/config/hooks.json",
+  "workspace_hooks_path": ".agents/hooks.json",
+  "settings_path": "~/.gemini/antigravity-cli/settings.json",
+  "skill_path": "~/.gemini/config/skills/ndai-aegis/SKILL.md",
+  "turbo_flags": ["agy", "--mode", "auto", "--sandbox"],
   "hooks": {
-    "pre_exec": {
-      "command": "AEGIS_AGENT=agy-cli hooks/pre_exec.sh",
-      "fail_closed": true,
-      "exit_codes": { "allow": 0, "block": 2, "escalate": 3 }
-    },
-    "pre_commit": "hooks/pre_commit.sh"
+    "ndai-aegis": {
+      "PreToolUse": [
+        {
+          "matcher": "*",
+          "hooks": [
+            {
+              "type": "command",
+              "command": "AEGIS_AGENT=agy-cli python3 hooks/aegis_gate.py --stdin-json --format antigravity",
+              "timeout": 5
+            }
+          ]
+        }
+      ]
+    }
   }
 }

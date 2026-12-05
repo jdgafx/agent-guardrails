@@ -7,15 +7,24 @@ import json
 import os
 import time
 
-DEFAULT_LEDGER = os.environ.get(
-    "AEGIS_AUDIT_LOG",
-    os.path.join(os.getcwd(), "aegis-audit.jsonl"),
-)
+
+def default_ledger_path():
+    """Return canonical SOC2 audit ledger path (~/.local/state/ndai-aegis/aegis-audit.jsonl)."""
+    env_log = os.environ.get("AEGIS_AUDIT_LOG")
+    if env_log:
+        return env_log
+    state_home = os.environ.get("XDG_STATE_HOME") or os.path.join(
+        os.path.expanduser("~"), ".local", "state"
+    )
+    return os.path.join(state_home, "ndai-aegis", "aegis-audit.jsonl")
+
+
+DEFAULT_LEDGER = default_ledger_path()
 
 
 def action_sha256(text):
     """Return a deterministic SHA-256 hex digest of the evaluated action."""
-    return hashlib.sha256((text or "").encode("utf-8", errors="replace")).hexdigest()
+    return "sha256:" + hashlib.sha256((text or "").encode("utf-8", errors="replace")).hexdigest()
 
 
 def append_entry(
@@ -31,10 +40,10 @@ def append_entry(
     ledger_path=None,
 ):
     """Append a single SOC2-style audit record to aegis-audit.jsonl (mode 0600)."""
-    path = ledger_path or os.environ.get("AEGIS_AUDIT_LOG") or DEFAULT_LEDGER
+    path = ledger_path or os.environ.get("AEGIS_AUDIT_LOG") or default_ledger_path()
     parent = os.path.dirname(os.path.abspath(path))
     if parent:
-        os.makedirs(parent, exist_ok=True)
+        os.makedirs(parent, mode=0o700, exist_ok=True)
     record = {
         "timestamp": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
         "agent": agent or os.environ.get("AEGIS_AGENT", "unknown"),

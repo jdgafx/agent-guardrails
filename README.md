@@ -78,7 +78,7 @@ It uses only the Python standard library. No API key, no account, no pip install
 
 ### 1. Canonical Policy & Cost-Tiering (`policy/`)
 - [`policy/aegis-policy.json`](policy/aegis-policy.json) — Single canonical source of truth for Zone 0 / Zone 1 / Zone 2 rules and WebMCP bounds.
-- [`policy/cost-policy.json`](policy/cost-policy.json) — Declarative multi-model routing (`Tier 0` Flash/Hydrogen-Low for scans & QA, `Tier 1` Hydrogen-High for builds, `Tier 2` Carbon/Neon-XHigh for architecture & final gates).
+- [`policy/cost-policy.json`](policy/cost-policy.json) — Declarative multi-model routing (`Tier 0` `gemini-3.8-flash`/`claude-haiku-4-5`/`gpt-5-mini` for scans & QA, `Tier 1` `claude-sonnet-4-6`/`gpt-5-codex` for builds, `Tier 2` `claude-opus-4-6`/`gpt-5-pro` for architecture & final gates).
 
 ### 2. Deterministic `<5ms` Hooks & SOC2 Ledger (`hooks/`)
 - [`hooks/pre_exec.sh`](hooks/pre_exec.sh) — Zero-fork `<5ms` pre-exec command gate (`0` Allow / `2` Block / `3` Escalate).

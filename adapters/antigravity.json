@@ -1,23 +1,31 @@
 {
   "platform": "antigravity",
   "product": "NDAI Aegis",
+  "enforcement_model": "native-pre-tool-hook",
+  "hooks_path": "~/.gemini/config/hooks.json",
+  "workspace_hooks_path": ".agents/hooks.json",
+  "skill_path": "~/.gemini/config/skills/ndai-aegis/SKILL.md",
   "policy": "../policy/aegis-policy.json",
   "cost_policy": "../policy/cost-policy.json",
-  "skill_path": "../SKILL.md",
-  "hooks": {
-    "PreToolUse": [
-      {
-        "matcher": "run_command|write_to_file|edit_file",
-        "command": "AEGIS_AGENT=antigravity python3 hooks/aegis_gate.py --stdin-json",
-        "timeout_ms": 5000,
-        "fail_closed": true
-      }
-    ],
-    "pre_exec": "AEGIS_AGENT=antigravity hooks/pre_exec.sh"
+  "io_contract": {
+    "stdin": "toolCall.{id,name,args}",
+    "stdout": "{\"decision\":\"allow|deny|force_ask\",\"reason\":\"...\"}",
+    "exit_codes": { "valid_json": 0, "fail_closed_error": 2 }
   },
-  "zones": {
-    "zone_0": "ALLOW",
-    "zone_1": "BLOCK",
-    "zone_2": "ESCALATE_1_LINE_GO_NOGO"
+  "hooks": {
+    "ndai-aegis": {
+      "PreToolUse": [
+        {
+          "matcher": "*",
+          "hooks": [
+            {
+              "type": "command",
+              "command": "AEGIS_AGENT=antigravity python3 hooks/aegis_gate.py --stdin-json --format antigravity",
+              "timeout": 5
+            }
+          ]
+        }
+      ]
+    }
   }
 }

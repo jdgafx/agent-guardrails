@@ -35,10 +35,22 @@ WINDOW = 4 * 1024 * 1024  # most bytes one /api/events request reads, whatever t
 LIMIT = 500  # most lines one /api/events request returns (the page keeps 500)
 DAY_FILE = re.compile(r"^(\d{4}-\d{2}-\d{2})\.jsonl$")
 CURSOR = re.compile(r"^(\d{4}-\d{2}-\d{2}):(\d{1,15})$")
+AEGIS_CURSOR = re.compile(r"^aegis:(\d{1,15})$")
+DUAL_CURSOR = re.compile(r"^(\d{4}-\d{2}-\d{2}:\d{1,15})\|aegis:(\d{1,15})$")
 FOLDERS = "agent-guardrails-*"
 PLUGIN_KEY = "agent-guardrails@agent-guardrails"  # plugin@marketplace, as in installed_plugins.json
 HANDOVER = "GUARDRAILS_DASHBOARD_HANDOVER"
 OWN_DATA = ".agent-guardrails"
+
+
+def default_aegis_ledger(env=None, home=None):
+    """Return canonical NDAI Aegis SOC2 ledger path."""
+    e = env if env is not None else os.environ
+    if e.get("AEGIS_AUDIT_LOG"):
+        return e["AEGIS_AUDIT_LOG"]
+    h = home or os.path.expanduser("~")
+    state = e.get("XDG_STATE_HOME") or os.path.join(h, ".local", "state")
+    return os.path.join(state, "ndai-aegis", "aegis-audit.jsonl")
 
 
 def _day_files(data):
@@ -99,20 +111,35 @@ def _load(plugin_root, data):
     return pol, "; ".join(errors) or None
 
 
-def status(plugin_root, data):
+def status(plugin_root, data, aegis_ledger=None):
     pol, error = _load(plugin_root, data)
     changed = _newest_change(data)
-    if changed is None:
-        detail = "No audit log yet in %s" % data
-    else:
+    aegis_changed = None
+    if changed is None and aegis_ledger:
+        try:
+            st = os.stat(aegis_ledger)
+            if stat.S_ISREG(st.st_mode) and st.st_size > 0:
+                aegis_changed = st.st_mtime
+        except OSError:
+            pass
+    if changed is not None:
         detail = "Hooks last wrote to the log %s (%s)" % (_age(time.time() - changed), data)
+    elif aegis_changed is not None:
+        detail = "NDAI Aegis ledger last written %s (%s)" % (
+            _age(time.time() - aegis_changed),
+            aegis_ledger,
+        )
+    else:
+        detail = "No audit log yet in %s" % data
+    effective_changed = changed if changed is not None else aegis_changed
     return {
-        "plugin_loaded": any(os.path.isdir(os.path.join(data, d)) for d in ("audit", "state")),
+        "plugin_loaded": any(os.path.isdir(os.path.join(data, d)) for d in ("audit", "state"))
+        or aegis_changed is not None,
         "plugin_detail": detail,
         "policy_ok": error is None,
         "policy_error": error,
         "isolation": bool(pol and pol.get("isolation") is True),
-        "log_found": changed is not None,
+        "log_found": effective_changed is not None,
         "marked": marked_sessions(data),
         "marks": marks(data),
         "pending": approval.list_pending(data),
@@ -273,8 +300,51 @@ def _route_page(srv, q):
         return 200, "text/html; charset=utf-8", f.read()
 
 
+def _read_aegis_events(path, after_off=0, limit=LIMIT, window=WINDOW):
+    """Read NDAI Aegis SOC2 ledger JSONL entries and map them to dashboard event objects."""
+    if not path:
+        return [], after_off
+    start, data, mid = _read_window(path, after_off, window)
+    if not data:
+        return [], after_off
+    pos = 0
+    if mid:
+        cut = data.find(b"\n")
+        pos = len(data) if cut < 0 else cut + 1
+    dec_map = {"ALLOW": "allow", "BLOCK": "deny", "ESCALATE": "ask"}
+    out = []
+    last_off = after_off
+    while True:
+        end = data.find(b"\n", pos)
+        if end < 0:
+            break
+        raw, pos = data[pos:end], end + 1
+        last_off = start + pos
+        try:
+            obj = json.loads(raw)
+        except ValueError:
+            continue
+        if not isinstance(obj, dict):
+            continue
+        repo = str(obj.get("repo") or "")
+        zone = str(obj.get("zone") or "NDAI Aegis")
+        out.append({
+            "ts": obj.get("timestamp") or obj.get("ts") or "",
+            "agent": obj.get("agent") or "aegis",
+            "event": "aegis-gate",
+            "decision": dec_map.get(str(obj.get("decision", "")).upper(), "allow"),
+            "tool_name": f"{zone} ({repo})" if repo else zone,
+            "rule": obj.get("rule_id") or "z0-autonomous",
+            "input": {"action_hash": obj.get("action_hash", ""), "repo": repo},
+            "reason": obj.get("reason", ""),
+            "latency_ms": obj.get("latency_ms"),
+            "cursor": f"aegis:{last_off}",
+        })
+    return out[-limit:], last_off
+
+
 def _route_status(srv, q):
-    return _json(200, status(srv.plugin_root, srv.data))
+    return _json(200, status(srv.plugin_root, srv.data, getattr(srv, "aegis_ledger", None)))
 
 
 def _route_policy(srv, q):
@@ -282,10 +352,51 @@ def _route_policy(srv, q):
 
 
 def _route_events(srv, q):
+    after = q.get("after", [""])[0]
+    aegis_ledger = getattr(srv, "aegis_ledger", None)
+    if not aegis_ledger:
+        try:
+            return _json(200, read_events(os.path.join(srv.data, "audit"), after))
+        except ValueError:
+            return _json(400, {"error": "bad cursor"})
+
+    day_after, aegis_off = "", 0
+    read_day, read_aegis = True, True
+    if after:
+        m_dual = DUAL_CURSOR.match(after)
+        m_aegis = AEGIS_CURSOR.match(after)
+        if m_dual:
+            day_after, aegis_off = m_dual.group(1), int(m_dual.group(2))
+        elif m_aegis:
+            read_day = False
+            aegis_off = int(m_aegis.group(1))
+        elif CURSOR.match(after):
+            day_after = after
+            read_aegis = False
+        else:
+            return _json(400, {"error": "bad cursor"})
+
     try:
-        return _json(200, read_events(os.path.join(srv.data, "audit"), q.get("after", [""])[0]))
+        day_events = read_events(os.path.join(srv.data, "audit"), day_after) if read_day else []
     except ValueError:
         return _json(400, {"error": "bad cursor"})
+    aegis_events, new_aegis_off = (
+        _read_aegis_events(aegis_ledger, aegis_off) if read_aegis else ([], aegis_off)
+    )
+
+    if not aegis_events:
+        if day_events and aegis_off:
+            day_events[-1]["cursor"] = f"{day_events[-1]['cursor']}|aegis:{aegis_off}"
+        return _json(200, day_events)
+    if not day_events:
+        if day_after:
+            aegis_events[-1]["cursor"] = f"{day_after}|aegis:{new_aegis_off}"
+        return _json(200, aegis_events)
+
+    last_day_cur = day_events[-1]["cursor"]
+    merged = sorted(day_events + aegis_events, key=lambda e: str(e.get("ts") or ""))[-LIMIT:]
+    merged[-1]["cursor"] = f"{last_day_cur}|aegis:{new_aegis_off}"
+    return _json(200, merged)
 
 
 def _route_inventory(srv, q):
@@ -392,13 +503,14 @@ class Handler(BaseHTTPRequestHandler):
         self.wfile.write(body)
 
 
-def make_server(plugin_root, page, data, port, key=None):
+def make_server(plugin_root, page, data, port, key=None, aegis_ledger=None):
     httpd = ThreadingHTTPServer(("127.0.0.1", port), Handler)
     bound = httpd.server_address[1]
     httpd.plugin_root, httpd.page, httpd.data = str(plugin_root), str(page), str(data)
     httpd.project = os.getcwd()  # the project the inventory looks at: where the server started
     httpd.key = key or secrets.token_urlsafe(24)
     httpd.hosts = {"127.0.0.1:%d" % bound, "localhost:%d" % bound}
+    httpd.aegis_ledger = aegis_ledger
     return httpd
 
 
@@ -436,18 +548,22 @@ def main(argv, plugin_root, page, data=None, notes=()):
         return 0
     home = os.path.expanduser("~")
     folder, others, looked = find_data(args.data, os.environ, home)
+    aegis_ledger = default_aegis_ledger(os.environ, home)
     if args.install:  # the agent logs where this dashboard reads, so one page shows every agent
         code, lines = install.install(args.install, plugin_root,
                                       folder or os.path.join(home, OWN_DATA))
         _say(*lines)
         return code
     if folder is None:
-        _say("No agent-guardrails data folder found. Looked in:", *("  " + p for p in looked),
-             "Start Claude Code with the plugin first (or wire another agent with --install), "
-             "or pass --data FOLDER.")
-        return 2
+        if os.path.isfile(aegis_ledger):
+            folder = os.path.join(home, OWN_DATA)
+        else:
+            _say("No agent-guardrails data folder found. Looked in:", *("  " + p for p in looked),
+                 "Start Claude Code with the plugin first (or wire another agent with --install), "
+                 "or pass --data FOLDER.")
+            return 2
     try:
-        httpd = make_server(plugin_root, page, folder, args.port)
+        httpd = make_server(plugin_root, page, folder, args.port, aegis_ledger=aegis_ledger)
     except (OSError, OverflowError) as e:
         _say("cannot listen on 127.0.0.1:%s (%s). Pick another with --port N." % (args.port, e))
         return 2

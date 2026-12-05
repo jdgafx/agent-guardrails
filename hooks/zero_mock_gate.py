@@ -1,7 +1,8 @@
-"""Item #8: Deterministic Zero-Mock / Fake-PASS Pre-Commit Gate for NDAI Aegis.
+"""Deterministic Zero-Mock / Fake-PASS Pre-Commit Gate for NDAI Aegis.
 
-Catches PASS-on-error fallbacks, stub return-true placeholders, and synthetic
-bypass tokens before code can be committed. Fail-closed (exit 2 on hit).
+Catches PASS-on-error fallbacks (including inline comments), POSIX || : / || true,
+stub return-true placeholders, and synthetic bypass tokens on staged git index blobs.
+Fail-closed (exit 2 on hit).
 """
 import argparse
 import os
@@ -17,18 +18,17 @@ from ledger import append_entry  # noqa: E402
 
 CODE_EXTS = {".py", ".js", ".mjs", ".ts", ".tsx", ".jsx", ".sh", ".bash", ".go", ".rs"}
 
-# Patterns constructed dynamically so this file does not trip its own literal scan.
 MOCK_RULES = (
     (
         "pass-on-error-except",
         re.compile(
-            r"except\b[^:\n]*:\s*(?:return\s+(?:True|\"PASS\"|'PASS'|200)|"
+            r"except\b[^:\n]*:\s*(?:#[^\n]*)?\s*(?:return\s+(?:True|\"PASS\"|'PASS'|200)|"
             r"pass\s*#\s*(?:stub|mock|fake))"
         ),
     ),
     (
         "shell-or-true-fallback",
-        re.compile(r"\|\|\s*(?:true|echo\s+[\"']?PASS[\"']?)(?:\s|$|;)"),
+        re.compile(r"\|\|\s*(?:true|:|echo\s+[\"']?PASS[\"']?)(?:\s|$|;|&&|\))"),
     ),
     (
         "return-true-todo-stub",
@@ -51,8 +51,10 @@ MOCK_RULES = (
 
 EXEMPT_PATHS = {
     "hooks/zero_mock_gate.py",
+    "hooks/pre_exec.sh",
     "policy/aegis-policy.json",
     "tests/run_guardrail_tests.sh",
+    "web/aegis-webmcp.js",
     "web/index.html",
 }
 
@@ -60,19 +62,72 @@ EXEMPT_PATHS = {
 def scan_text(text, source="<stdin>"):
     """Return list of (rule_id, line_no, source) hits across single and multi-line code."""
     hits = []
-    lines = text.splitlines()
     for rule_id, pat in MOCK_RULES:
         for m in pat.finditer(text):
             line_no = text.count("\n", 0, m.start()) + 1
-            line_str = lines[line_no - 1] if 0 < line_no <= len(lines) else ""
-            if "aegis-allow-gate-fixture" in line_str:
-                continue
             hits.append((rule_id, line_no, source))
     return hits
 
 
+def _staged_entries():
+    res = subprocess.run(
+        ["git", "diff", "--cached", "--name-only", "--diff-filter=ACMR", "-z"],
+        capture_output=True,
+        check=False,
+    )
+    if res.returncode != 0:
+        err = res.stderr.decode("utf-8", "replace").strip()
+        raise RuntimeError(f"git diff --cached failed: {err}")
+    paths = [p.decode("utf-8", "surrogateescape") for p in res.stdout.split(b"\x00") if p]
+    if not paths:
+        return []
+
+    modes = {}
+    st = subprocess.run(
+        ["git", "ls-files", "--stage", "-z"],
+        capture_output=True,
+        check=False,
+    )
+    if st.returncode == 0:
+        for entry in st.stdout.split(b"\x00"):
+            if b"\t" not in entry:
+                continue
+            meta, p_bytes = entry.split(b"\t", 1)
+            mode = meta.decode("ascii", "replace").split(" ", 1)[0]
+            modes[p_bytes.decode("utf-8", "surrogateescape")] = mode
+
+    return [(p, modes.get(p, "100644")) for p in paths]
+
+
+def _read_staged_blob(path):
+    res = subprocess.run(
+        ["git", "show", f":{path}"],
+        capture_output=True,
+        check=False,
+    )
+    if res.returncode != 0:
+        err = res.stderr.decode("utf-8", "replace").strip()
+        raise RuntimeError(f"git show :{path} failed: {err}")
+    return res.stdout.decode("utf-8", errors="ignore")
+
+
+def scan_staged():
+    """Scan staged git index blobs directly (eliminates index-vs-worktree TOCTOU)."""
+    hits = []
+    for raw_path, mode in _staged_entries():
+        norm = raw_path.replace("\\", "/").lstrip("./")
+        if norm in EXEMPT_PATHS or mode == "120000":
+            continue
+        _, ext = os.path.splitext(norm)
+        if ext.lower() not in CODE_EXTS:
+            continue
+        text = _read_staged_blob(raw_path)
+        hits.extend(scan_text(text, raw_path))
+    return hits
+
+
 def scan_files(paths):
-    """Scan code files for mock/stub/fake-PASS fallbacks."""
+    """Scan explicit file paths for mock/stub/fake-PASS fallbacks."""
     hits = []
     for raw_path in paths:
         norm = raw_path.replace("\\", "/").lstrip("./")
@@ -91,32 +146,24 @@ def scan_files(paths):
     return hits
 
 
-def _staged_files():
-    res = subprocess.run(
-        ["git", "diff", "--cached", "--name-only", "--diff-filter=ACMR"],
-        capture_output=True,
-        text=True,
-        check=False,
-    )
-    if res.returncode != 0:
-        raise RuntimeError(f"git diff --cached failed: {res.stderr.strip()}")
-    return [ln.strip() for ln in res.stdout.splitlines() if ln.strip()]
-
-
 def main(argv=None):
     parser = argparse.ArgumentParser(description="NDAI Aegis Zero-Mock / Fake-PASS Gate")
     parser.add_argument("files", nargs="*", help="Code files to scan")
-    parser.add_argument("--staged", action="store_true", help="Scan git staged files")
+    parser.add_argument("--staged", action="store_true", help="Scan git staged index blobs")
     parser.add_argument("--no-ledger", action="store_true")
     args = parser.parse_args(argv)
 
     try:
-        targets = _staged_files() if args.staged else args.files
+        if args.staged:
+            hits = scan_staged()
+            action_label = "staged"
+        else:
+            hits = scan_files(args.files)
+            action_label = ",".join(args.files)
     except Exception as exc:
         sys.stderr.write(f"[NDAI Aegis zero_mock_gate] FAIL-CLOSED: {exc}\n")
         return 2
 
-    hits = scan_files(targets)
     if hits:
         for rule_id, line_no, src in hits:
             loc = f"{src}:{line_no}" if line_no else src
@@ -125,13 +172,16 @@ def main(argv=None):
                 f"Mock/fake-PASS fallback in {loc}\n"
             )
         if not args.no_ledger:
-            append_entry(
-                zone="ZONE_1",
-                rule_id="z1-zero-mock-fallback",
-                decision="BLOCK",
-                action_text=",".join(targets),
-                reason=f"Detected {len(hits)} mock/stub fallback(s)",
-            )
+            try:
+                append_entry(
+                    zone="ZONE_1",
+                    rule_id="z1-zero-mock-fallback",
+                    decision="BLOCK",
+                    action_text=action_label,
+                    reason=f"Detected {len(hits)} mock/stub fallback(s)",
+                )
+            except OSError as exc:
+                sys.stderr.write(f"[NDAI Aegis zero_mock_gate] FAIL-CLOSED ledger error: {exc}\n")
         return 2
     return 0
 

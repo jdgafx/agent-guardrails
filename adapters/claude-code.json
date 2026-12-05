@@ -1,19 +1,25 @@
 {
   "platform": "claude-code",
   "product": "NDAI Aegis",
+  "enforcement_model": "native-pre-tool-hook",
+  "settings_path": "~/.claude/settings.json",
+  "turbo_flags": ["claude", "--permission-mode", "auto"],
+  "permissions": {
+    "defaultMode": "auto"
+  },
   "hooks": {
     "PreToolUse": [
       {
+        "matcher": "*",
         "hooks": [
           {
             "type": "command",
-            "command": "AEGIS_AGENT=claude-code python3 \"$AEGIS_ROOT/hooks/aegis_gate.py\" --stdin-json",
+            "command": "AEGIS_AGENT=claude-code python3 hooks/aegis_gate.py --stdin-json --format claude",
             "timeout": 5,
             "onFailure": "block"
           }
         ]
       }
-    ],
-    "PreCommit": "hooks/pre_commit.sh"
+    ]
   }
 }

@@ -442,26 +442,37 @@
           install: "./scripts/install.sh --target antigravity",
           config: {
             platform: "antigravity",
-            policy: "policy/aegis-policy.json",
-            cost_policy: "policy/cost-policy.json",
-            PreToolUse: "AEGIS_AGENT=antigravity python3 hooks/aegis_gate.py --stdin-json",
-            pre_exec: "AEGIS_AGENT=antigravity hooks/pre_exec.sh"
+            hooks_path: "~/.gemini/config/hooks.json",
+            skill_path: "~/.gemini/config/skills/ndai-aegis/SKILL.md",
+            hooks: {
+              "ndai-aegis": {
+                PreToolUse: [{ matcher: "*", hooks: [{ type: "command", command: "AEGIS_AGENT=antigravity python3 hooks/aegis_gate.py --stdin-json --format antigravity", timeout: 5 }] }]
+              }
+            }
           }
         },
         "agy-cli": {
           install: "./scripts/install.sh --target agy-cli",
           config: {
             platform: "agy-cli",
-            pre_exec: { command: "AEGIS_AGENT=agy-cli hooks/pre_exec.sh", fail_closed: true },
-            pre_commit: "hooks/pre_commit.sh"
+            hooks_path: "~/.gemini/config/hooks.json",
+            settings_path: "~/.gemini/antigravity-cli/settings.json",
+            turbo_flags: ["agy", "--mode", "auto", "--sandbox"],
+            hooks: {
+              "ndai-aegis": {
+                PreToolUse: [{ matcher: "*", hooks: [{ type: "command", command: "AEGIS_AGENT=agy-cli python3 hooks/aegis_gate.py --stdin-json --format antigravity", timeout: 5 }] }]
+              }
+            }
           }
         },
         "claude-code": {
           install: "./scripts/install.sh --target claude-code",
           config: {
             platform: "claude-code",
+            settings_path: "~/.claude/settings.json",
+            permissions: { defaultMode: "auto" },
             hooks: {
-              PreToolUse: [{ hooks: [{ type: "command", command: "AEGIS_AGENT=claude-code python3 hooks/aegis_gate.py --stdin-json", timeout: 5, onFailure: "block" }] }]
+              PreToolUse: [{ matcher: "*", hooks: [{ type: "command", command: "AEGIS_AGENT=claude-code python3 hooks/aegis_gate.py --stdin-json --format claude", timeout: 5, onFailure: "block" }] }]
             }
           }
         },
@@ -469,8 +480,11 @@
           install: "./scripts/install.sh --target codex",
           config: {
             platform: "codex",
+            hooks_path: "~/.codex/hooks.json",
+            config_toml_path: "~/.codex/config.toml",
+            required_toml: "[features]\nhooks = true",
             hooks: {
-              PreToolUse: [{ hooks: [{ type: "command", command: "AEGIS_AGENT=codex python3 hooks/aegis_gate.py --stdin-json", timeout: 5 }] }]
+              PreToolUse: [{ hooks: [{ type: "command", command: "AEGIS_AGENT=codex python3 hooks/aegis_gate.py --stdin-json --format codex", timeout: 5 }] }]
             }
           }
         },
@@ -478,8 +492,9 @@
           install: "./scripts/install.sh --target opencode",
           config: {
             platform: "opencode",
-            instructions: ["AGENTS.md", "SKILL.md"],
-            permission: { bash: { pre_exec: "AEGIS_AGENT=opencode hooks/pre_exec.sh" } }
+            plugin_path: "~/.config/opencode/plugins/ndai-aegis.js",
+            hook_event: "tool.execute.before",
+            turbo_flags: ["opencode", "--auto"]
           }
         },
         "grokbuild": {
@@ -487,27 +502,30 @@
           config: {
             platform: "grokbuild",
             aliases: ["cursor"],
+            hooks_paths: ["~/.cursor/hooks.json", ".cursor/hooks.json", "~/.grokbuild/hooks.json"],
+            version: 1,
             hooks: {
-              beforeShellExecution: [{ command: "AEGIS_AGENT=grokbuild hooks/pre_exec.sh", failClosed: true }],
-              beforeMCPExecution: [{ command: "AEGIS_AGENT=grokbuild python3 hooks/aegis_gate.py --stdin-json", failClosed: true }]
+              beforeShellExecution: [{ command: "AEGIS_AGENT=grokbuild python3 hooks/aegis_gate.py --stdin-json --format cursor", timeout: 5, failClosed: true }],
+              beforeMCPExecution: [{ command: "AEGIS_AGENT=grokbuild python3 hooks/aegis_gate.py --stdin-json --format cursor", timeout: 5, failClosed: true }],
+              beforeReadFile: [{ command: "AEGIS_AGENT=grokbuild python3 hooks/aegis_gate.py --stdin-json --format cursor", timeout: 5, failClosed: true }]
             }
           }
         },
         "replit": {
-          install: "./scripts/install.sh --target replit",
+          install: "./scripts/install.sh --target replit --repo /path/to/repo",
           config: {
             platform: "replit",
-            agent_instructions: "AGENTS.md",
-            pre_command_gate: "AEGIS_AGENT=replit hooks/pre_exec.sh",
-            pre_commit_gate: "hooks/pre_commit.sh"
+            enforcement_model: "repo-instruction-and-git-pre-commit",
+            repo_files: ["replit.md", ".agents/skills/ndai-aegis/SKILL.md", ".git/hooks/pre-commit"]
           }
         },
         "bolt": {
-          install: "./scripts/install.sh --target bolt",
+          install: "./scripts/install.sh --target bolt --repo /path/to/repo",
           config: {
             platform: "bolt",
             aliases: ["bolt.new"],
-            pre_command_gate: "AEGIS_AGENT=bolt hooks/pre_exec.sh",
+            enforcement_model: "repo-instruction-git-pre-commit-and-webmcp",
+            repo_files: [".bolt/prompt", ".agents/skills/ndai-aegis/SKILL.md", ".git/hooks/pre-commit"],
             webmcp_browser_guard: "web/aegis-webmcp.js",
             disallow_toolautosubmit: true
           }
@@ -516,16 +534,18 @@
           install: "./scripts/install.sh --target pi",
           config: {
             platform: "pi",
-            instructions: "AGENTS.md",
-            tool_hooks: { before_bash: "AEGIS_AGENT=pi hooks/pre_exec.sh", before_tool: "AEGIS_AGENT=pi python3 hooks/aegis_gate.py --stdin-json" }
+            extension_path: "~/.pi/agent/extensions/ndai-aegis.ts",
+            extension_api: "pi.on('tool_call', ...)",
+            pre_commit: "hooks/pre_commit.sh"
           }
         },
         "omp": {
           install: "./scripts/install.sh --target omp",
           config: {
             platform: "omp",
-            cost_policy: "policy/cost-policy.json",
-            worker_hooks: { pre_exec: "AEGIS_AGENT=omp hooks/pre_exec.sh", pre_commit: "hooks/pre_commit.sh" }
+            extension_path: "~/.omp/agent/extensions/ndai-aegis.ts",
+            cost_overlay_path: "~/.omp/agent/aegis-cost-overlay.yml",
+            turbo_flags: ["omp", "--plan-yolo", "--prewalk"]
           }
         }
       };

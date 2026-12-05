@@ -1,18 +1,23 @@
 {
   "platform": "codex",
   "product": "NDAI Aegis",
+  "enforcement_model": "native-pre-tool-hook",
+  "hooks_path": "~/.codex/hooks.json",
+  "config_toml_path": "~/.codex/config.toml",
+  "required_toml": "[features]\nhooks = true",
+  "turbo_flags": ["codex", "-a", "never", "-s", "workspace-write"],
   "hooks": {
     "PreToolUse": [
       {
         "hooks": [
           {
             "type": "command",
-            "command": "AEGIS_AGENT=codex python3 \"$AEGIS_ROOT/hooks/aegis_gate.py\" --stdin-json",
+            "command": "AEGIS_AGENT=codex python3 hooks/aegis_gate.py --stdin-json --format codex",
             "timeout": 5
           }
         ]
       }
     ]
   },
-  "notes": "Codex PreToolUse fails closed (exit 2) on Zone 1; Zone 2 escalations require explicit human Go."
+  "notes": "Codex PreToolUse emits permissionDecision=deny for both Zone 1 and Zone 2 because Codex fails open on ask."
 }

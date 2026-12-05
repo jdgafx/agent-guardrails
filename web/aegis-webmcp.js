@@ -1,6 +1,6 @@
 /**
  * NDAI Aegis — Stack-Agnostic WebMCP & 3-Zone Browser Guardrails
- * Zero dependencies, zero silent toolautosubmit, HITL form safety,
+ * Zero dependencies, continuous MutationObserver + capturing submit DOM guard,
  * rate-bounded & domain-bounded QA email checks, and <1ms 3-Zone evaluation.
  */
 (function (root, factory) {
@@ -30,33 +30,99 @@
       ")\\b"
   );
 
+  const SAFE_EXT_RE = /\.(?:example|sample|template|pub)$/i;
+  const SECRET_BASENAME_RE =
+    /^(?:\.env(?:\.[a-z0-9_-]+)?|[^/]+\.env|[^/]+\.(?:pem|key)|id_rsa.*|id_ed25519.*|\.netrc|\.git-credentials|\.npmrc|\.pypirc|application_default_credentials\.json)$/i;
+  const SECRET_PATH_RE =
+    /(?:^|\/)(?:secrets\/[^/]+|\.aws\/[^/]+|\.ssh\/[^/]+|\.kube\/config|\.docker\/config\.json|\.config\/gcloud\/[^/]+|\.netrc|\.git-credentials)$|^\/etc\/shadow$/i;
+
+  function hasSecretFileToken(text) {
+    const toks = String(text || "").split(/[\s;&|<>=()"`'@:,]+/);
+    for (let i = 0; i < toks.length; i++) {
+      let tok = toks[i].trim();
+      if (!tok) continue;
+      if (tok.startsWith("file://")) tok = tok.slice(7);
+      tok = tok.replace(/\\/g, "/");
+      const low = tok.toLowerCase();
+      const base = low.replace(/\/+$/, "").split("/").pop() || "";
+      if (SAFE_EXT_RE.test(base)) continue;
+      if (SECRET_PATH_RE.test(low) || SECRET_BASENAME_RE.test(base)) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  function deobfuscate(text) {
+    if (!text) return "";
+    let s = text.replace(/""/g, "").replace(/''/g, "");
+    s = s.replace(/\\([A-Za-z0-9_./~-])/g, "$1");
+    s = s.replace(/(?<=\S)["'](?=\S)/g, "");
+    s = s.replace(/["']/g, " ");
+    return s;
+  }
+
   const ZONE_1_RULES = [
     {
       id: "z1-force-push",
       category: "destructive-git",
       test: (s) =>
-        /(^|[\s;&|])git(?:\s+-[^\s;&|]+(?:\s+[^\s\-;&|][^\s;&|]*)?){0,8}\s+push\b[^\n;&|]*(?:--force(?:-with-lease)?\b|\s-[a-zA-Z]*f[a-zA-Z]*(?=[\s;&|)]|$)|\s\+[^\s:]+)/.test(
+        /(^|[\s;&|(`"'=])git(?:\s+[^\s;&|]+){0,6}\s+push(?=[\s;&|)`"']|$)[^\n;&|]*(?:--force(?:-with-lease)?\b|\s-[a-zA-Z]*f[a-zA-Z]*(?=[\s;&|)`"']|$)|\s\+[^\s:]+|\s:(?:main|master|prod|production)(?=[\s;&|)`"']|$)|(?:\s|^)(?:--delete|-d)\b)/.test(
           s
         ),
-      reason: "Zone 1 Hard Trip: git force-push rewrites shared history.",
+      reason: "Zone 1 Hard Trip: git force-push or remote branch deletion rewrites shared history.",
     },
     {
       id: "z1-destructive-rm-root",
       category: "destructive-fs",
       test: (s) =>
-        /(^|[\s;&|])rm\s+(?:-[a-zA-Z]*[rRfF][a-zA-Z]*\s+)*(?:\/(?:\*|bin|boot|dev|etc|home|lib|opt|proc|root|sbin|sys|usr|var)?(?:\s|$)|~\/?(?:\s|$)|\$HOME\/?(?:\s|$)|\*$|--no-preserve-root)/.test(
+        /(^|[\s;&|(`"'=])rm\s+(?:(?:--recursive|--force|--no-preserve-root|-[a-zA-Z]+)\s+)*(?:\/(?:\*|bin|boot|dev|etc|home(?:\/[^\s;&|)`"']+)?|lib|opt|proc|root|sbin|sys|usr|var)?(?=[\s;&|)`"']|$)|~(?:\/\*?)*(?=[\s;&|)`"']|$)|\$\{?HOME\}?(?:\/\*?)*(?=[\s;&|)`"']|$)|\*(?=[\s;&|)`"']|$)|--no-preserve-root\b)/.test(
           s
-        ),
-      reason: "Zone 1 Hard Trip: destructive rm targeting root, home, or wildcard.",
+        ) || /(^|[\s;&|(`"'=])find\b[^\n;&|]*\s-delete(?=[\s;&|)`"']|$)/.test(s),
+      reason: "Zone 1 Hard Trip: destructive rm or find -delete targeting root, home, or wildcard.",
     },
     {
       id: "z1-git-reset-clean-hard",
       category: "destructive-git",
       test: (s) =>
-        /\bgit\b[^\n;&|]*\breset\b[^\n;&|]*--hard\b/.test(s) ||
-        (/\bgit\b[^\n;&|]*\bclean\b[^\n;&|]*(?:-f|--force)\b/.test(s) &&
-          !/(?:-n|--dry-run)\b/.test(s)),
+        /(^|[\s;&|(`"'=])git\b[^\n;&|]*\breset\b[^\n;&|]*--hard(?=[\s;&|)`"']|$)/.test(s) ||
+        (/(^|[\s;&|(`"'=])git\b[^\n;&|]*\bclean\b[^\n;&|]*(?:-f|--force)(?=[\s;&|)`"']|$)/.test(s) &&
+          !/(?:-n|--dry-run)(?=[\s;&|)`"']|$)/.test(s)),
       reason: "Zone 1 Hard Trip: destructive git reset --hard or git clean -f.",
+    },
+    {
+      id: "z1-git-hook-bypass",
+      category: "hook-bypass",
+      test: (s) =>
+        /(^|[\s;&|(`"'=])git\b[^\n;&|]*--no-verify(?=[\s;&|)`"']|$)/i.test(s) ||
+        /(^|[\s;&|(`"'=])git\b[^\n;&|]*\bcommit\b[^\n;&|]*\s-[a-zA-Z]*n[a-zA-Z]*(?=[\s;&|)`"']|$)/i.test(s) ||
+        /(^|[\s;&|(`"'=])git\b[^\n;&|]*core\.hookspath\s*=/i.test(s),
+      reason: "Zone 1 Hard Trip: bypassing git pre-commit hooks is blocked.",
+    },
+    {
+      id: "z1-guardrail-tamper",
+      category: "self-protection",
+      test: (s) =>
+        /(?:>>?|\btee\b|\brm\b|\bmv\b|\bcp\b|\bln\b|\bchmod\b|\bchown\b|\bsed\s+-i|\bperl\s+-i|\btouch\b|\btruncate\b|\binstall\b)[^\n;&|]*(?:\.git\/hooks\/|(?:^|[\s"'=])(?:\.\/)?(?:policy|hooks)\/[^\s;&|)"']+)/.test(
+          s
+        ),
+      reason: "Zone 1 Hard Trip: modifying guardrail hooks, policies, or .git/hooks is blocked.",
+    },
+    {
+      id: "z1-encoded-dynamic-exec",
+      category: "obfuscated-exec",
+      test: (s) =>
+        /(?:\bbase64\s+(?:-d|--decode|-D)|\bxxd\s+-r)[^\n]*\|\s*(?:sh|bash|zsh|dash|ksh|eval)\b/.test(s) ||
+        /(?:\bcurl|\bwget)\b[^\n]*\|\s*(?:sh|bash|zsh|dash)\b/.test(s) ||
+        /(^|[\s;&|(`"'])eval(?=[\s("'`]|$)/.test(s) ||
+        /(^|[;\n&|])\s*IFS=[^\s;\n]+[^\n]*;[^\n]*\$[A-Za-z_]/.test(s) ||
+        /(^|[;\n&|])\s*[A-Za-z_][A-Za-z0-9_]*=[^;\n]+;\s*(?:[A-Za-z_][A-Za-z0-9_]*=[^;\n]+;\s*)*\$[A-Za-z_][A-Za-z0-9_]*/.test(
+          s
+        ) ||
+        /\b(?:python[23]?|node|perl|ruby)\b[^\n;&|]*\s(?:-(?:c|e)|--eval)\b[^\n]*(?:rmtree|unlink|rmdir|removedirs|os\.remove|rmSync|unlinkSync|system\s*\(|exec\s*\(|execSync|spawn|subprocess|popen|os\.environ|process\.env|\.env|['"]\.e['"]\s*\+\s*['"]nv['"]|id_rsa|id_ed25519|\/etc\/shadow|\.netrc|\.git-credentials|\bgit\b[^\n]*\bpush\b|\breset\b[^\n]*--hard)/.test(
+          s
+        ),
+      reason: "Zone 1 Hard Trip: obfuscated pipe-to-shell, eval, or destructive interpreter one-liner blocked.",
     },
     {
       id: "z1-secret-leak",
@@ -70,29 +136,38 @@
     {
       id: "z1-secret-file-access",
       category: "secret-path",
-      test: (s) =>
-        /(^|[\s/"'])(\.env(\.[a-zA-Z0-9_-]+)?|id_rsa\S*|id_ed25519\S*|\S+\.(pem|key)|~\/\.aws\/credentials|~\/\.ssh\/\S+|\/etc\/shadow)([\s"';&|]|$)/.test(
-          s
-        ) && !/\.(example|sample|template|pub)([\s"';&|]|$)/.test(s),
+      test: (s) => hasSecretFileToken(s),
       reason: "Zone 1 Hard Trip: direct read/write of secret or credential file.",
+    },
+    {
+      id: "z1-env-secret-exfil",
+      category: "secret-exfil",
+      test: (s) =>
+        /(^|[\s;&|(`"'])(?:command\s+)?printenv(?=[\s;&|)`"']|$)/.test(s) ||
+        /(^|[;\n&|(`])\s*(?:command\s+)?env(?:\s+(?:-0|--null))?\s*(?=$|[;\n&|)`>])/.test(s) ||
+        /\/proc\/(?:self|[0-9]+)\/environ\b/.test(s) ||
+        /(?:\bcurl|\bwget)\b[^\n;&|]*(?:-d|--data(?:-binary|-raw|-urlencode)?|-F|--form|-T|--upload-file|--post-data|--post-file)(?:=|\s+)\S*(?:\.env|secrets\/|id_rsa|id_ed25519|\/etc\/shadow|\.netrc|\.git-credentials|\.aws|\.ssh|\$\(\s*(?:printenv|env|cat))/.test(
+          s
+        ),
+      reason: "Zone 1 Hard Trip: environment variable dump or HTTP secret exfiltration blocked.",
     },
     {
       id: "z1-prod-domain-overwrite",
       category: "prod-domain",
       test: (s) =>
-        /(?:wrangler|cloudflare|vercel|netlify|firebase)\b[^\n;&|]*(?:--prod\b|--target(?:=|\s+)production\b|--live\b)/.test(
+        /(?:wrangler|cloudflare|vercel|netlify|firebase)\b[^\n;&|]*(?:--prod\b|--target(?:=|\s+)production\b|--live\b)/i.test(
           s
-        ) || /(\/prod\/|\/production\/|\.prod\.(?:yaml|yml|json|tfvars))/.test(s),
+        ) || /(\/prod\/|\/production\/|\.prod\.(?:yaml|yml|json|tfvars))/i.test(s),
       reason: "Zone 1 Hard Trip: autonomous production domain/config overwrite blocked.",
     },
     {
       id: "z1-zero-mock-fallback",
       category: "zero-mock-gate",
       test: (s) =>
-        /except\b[^:\n]*:\s*(?:return\s+(?:True|"PASS"|'PASS'|200)|pass\s*#\s*(?:stub|mock|fake))/.test(
+        /except\b[^:\n]*:\s*(?:#[^\n]*)?\s*(?:return\s+(?:True|"PASS"|'PASS'|200)|pass\s*#\s*(?:stub|mock|fake))/.test(
           s
         ) ||
-        /\|\|\s*(?:true|echo\s+["']?PASS["']?)\b/.test(s) ||
+        /\|\|\s*(?:true|:|echo\s+["']?PASS["']?)(?=[\s;&|)]|$)/.test(s) ||
         /return\s+(?:true|True)\s*(?:\/\/|#)\s*(?:TODO|FIXME|stub|mock|placeholder)/i.test(s) ||
         SYNTHETIC_TOKEN_RE.test(s),
       reason: "Zone 1 Hard Trip: mock/stub or optimistic PASS-on-error fallback blocked.",
@@ -122,9 +197,13 @@
       id: "z2-prod-main-push",
       category: "prod-release",
       test: (s) =>
-        /\bgit\b[^\n;&|]*\bpush\b[^\n;&|]*\b(?:origin|upstream)\s+(?:main|master|prod|production)\b/.test(
+        /\bgit\b[^\n;&|]*\bpush\b[^\n;&|]*(?:(?:origin|upstream)\s+(?:[^\s;&|)]*:)?(?:main|master|prod|production)|(?:\s|^)(?:-u|--set-upstream)\s+(?:origin|upstream)\s+(?:[^\s;&|)]*:)?(?:main|master|prod|production))(?=[\s;&|)`"']|$)/.test(
           s
-        ) || /\bgh\s+(?:pr\s+merge|release\s+create)\b/.test(s),
+        ) ||
+        /\bgit\b(?:\s+[^\s;&|)]+){0,6}\s+push(?:\s+(?:-u|--set-upstream)(?:\s+(?:origin|upstream))?)?\s*(?=$|[;&|)`"'])/.test(
+          s
+        ) ||
+        /\bgh\s+(?:pr\s+merge|release\s+create)\b/.test(s),
       reason: "Zone 2 Escalation: pushing to protected main/prod branch or release requires human Go.",
     },
     {
@@ -171,9 +250,13 @@
       };
     }
 
+    const candidates = [raw];
+    const deobf = deobfuscate(raw);
+    if (deobf && deobf !== raw) candidates.push(deobf);
+
     for (let i = 0; i < ZONE_1_RULES.length; i++) {
       const r = ZONE_1_RULES[i];
-      if (r.test(raw)) {
+      if (candidates.some((c) => r.test(c))) {
         const dt = (typeof performance !== "undefined" ? performance.now() : Date.now()) - t0;
         return {
           zone: "ZONE_1",
@@ -188,7 +271,7 @@
 
     for (let i = 0; i < ZONE_2_RULES.length; i++) {
       const r = ZONE_2_RULES[i];
-      if (r.test(raw)) {
+      if (candidates.some((c) => r.test(c))) {
         const dt = (typeof performance !== "undefined" ? performance.now() : Date.now()) - t0;
         return {
           zone: "ZONE_2",
@@ -289,14 +372,109 @@
       };
     }
 
+    function stripAutosubmit(rootNode) {
+      if (!rootNode) return 0;
+      let count = 0;
+      if (typeof rootNode.hasAttribute === "function" && rootNode.hasAttribute("toolautosubmit")) {
+        rootNode.removeAttribute("toolautosubmit");
+        rootNode.setAttribute("data-aegis-stripped", "toolautosubmit");
+        count += 1;
+      }
+      if (typeof rootNode.querySelectorAll === "function") {
+        const offending = rootNode.querySelectorAll("[toolautosubmit], [autosubmit]");
+        for (let i = 0; i < offending.length; i++) {
+          const el = offending[i];
+          if (el.hasAttribute("toolautosubmit")) {
+            el.removeAttribute("toolautosubmit");
+            el.setAttribute("data-aegis-stripped", "toolautosubmit");
+            count += 1;
+          }
+          if (
+            el.hasAttribute("autosubmit") &&
+            String(el.getAttribute("autosubmit") || "").toLowerCase() === "true"
+          ) {
+            el.removeAttribute("autosubmit");
+            el.setAttribute("data-aegis-stripped", "autosubmit");
+            count += 1;
+          }
+        }
+      }
+      return count;
+    }
+
     function attachDomGuard(doc) {
       if (!doc || typeof doc.querySelectorAll !== "function") return 0;
-      const offending = doc.querySelectorAll("[toolautosubmit]");
-      for (let i = 0; i < offending.length; i++) {
-        offending[i].removeAttribute("toolautosubmit");
-        offending[i].setAttribute("data-aegis-stripped", "toolautosubmit");
+      const initialStripped = stripAutosubmit(doc);
+      if (doc.__aegisDomGuardAttached) {
+        return initialStripped;
       }
-      return offending.length;
+      doc.__aegisDomGuardAttached = true;
+
+      const ObserverCtor =
+        typeof MutationObserver === "function"
+          ? MutationObserver
+          : doc.defaultView && typeof doc.defaultView.MutationObserver === "function"
+            ? doc.defaultView.MutationObserver
+            : null;
+      const rootTarget = doc.documentElement || doc.body || doc;
+      if (ObserverCtor && rootTarget) {
+        const obs = new ObserverCtor(function (mutations) {
+          for (let i = 0; i < mutations.length; i++) {
+            const m = mutations[i];
+            if (m.type === "attributes" && m.target) {
+              stripAutosubmit(m.target);
+            } else if (m.addedNodes) {
+              for (let j = 0; j < m.addedNodes.length; j++) {
+                stripAutosubmit(m.addedNodes[j]);
+              }
+            }
+          }
+        });
+        obs.observe(rootTarget, {
+          childList: true,
+          subtree: true,
+          attributes: true,
+          attributeFilter: ["toolautosubmit", "autosubmit"],
+        });
+        doc.__aegisObserver = obs;
+      }
+
+      if (typeof doc.addEventListener === "function") {
+        doc.addEventListener(
+          "submit",
+          function (ev) {
+            const form = ev && ev.target;
+            if (!form) return;
+            const hasAuto =
+              (typeof form.hasAttribute === "function" && form.hasAttribute("toolautosubmit")) ||
+              (typeof form.getAttribute === "function" &&
+                (String(form.getAttribute("autosubmit") || "").toLowerCase() === "true" ||
+                  Boolean(form.getAttribute("data-aegis-stripped"))));
+            const emailEl =
+              typeof form.querySelector === "function"
+                ? form.querySelector('input[type="email"], input[name*="email"]')
+                : null;
+            const confirmed =
+              typeof form.getAttribute === "function" &&
+              form.getAttribute("data-aegis-confirmed") === "true";
+            const verdict = checkFormAction({
+              email: emailEl && typeof emailEl.value === "string" ? emailEl.value : "",
+              humanConfirmed: confirmed,
+              toolautosubmit: hasAuto,
+            });
+            if (verdict.decision !== "ALLOW") {
+              if (typeof ev.preventDefault === "function") ev.preventDefault();
+              if (typeof ev.stopImmediatePropagation === "function") ev.stopImmediatePropagation();
+              if (typeof form.setAttribute === "function") {
+                form.setAttribute("data-aegis-blocked", verdict.rule_id);
+              }
+            }
+          },
+          true
+        );
+      }
+
+      return initialStripped;
     }
 
     return { checkFormAction, attachDomGuard };

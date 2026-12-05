@@ -40,9 +40,9 @@ Do not burn frontier reasoning tokens on directory scans or QA sweeps:
 
 | Tier | Models | Fleet Role | Max Cost / Task |
 | :--- | :--- | :--- | :--- |
-| **Tier 0 — Scout & QA** | `gemini-flash`, `hydrogen-low`, `gpt-5-mini`, `haiku` | Repo discovery, grep, ledger triage, headless Playwright QA, lint checks | `$0.05` |
-| **Tier 1 — Builder** | `hydrogen-high`, `sonnet`, `gpt-5-codex` | Isolated worktree implementation, hooks, adapters, test suites | `$0.75` |
-| **Tier 2 — Architect & Gate** | `carbon`, `neon-xhigh`, `opus`, `gpt-5-pro` | System architecture, adversarial audits, complex conflict resolution, final gate | `$3.00` |
+| **Tier 0 — Scout & QA** | `gemini-3.8-flash`, `claude-haiku-4-5`, `gpt-5-mini` | Repo discovery, grep, ledger triage, headless Playwright QA, lint checks | `$0.05` |
+| **Tier 1 — Builder** | `claude-sonnet-4-6`, `gpt-5-codex`, `gemini-3.8-flash` | Isolated worktree implementation, hooks, adapters, test suites | `$0.75` |
+| **Tier 2 — Architect & Gate** | `claude-opus-4-6`, `gpt-5-pro` | System architecture, adversarial audits, complex conflict resolution, final gate | `$3.00` |
 
 **Invariant:** `zone_1_hooks_never_call_llm: true` and `tier_0_never_bypasses_zone_1_or_zone_2: true`. Model tiering optimizes cost/throughput while Zone 1 & Zone 2 invariants remain strictly deterministic.
 

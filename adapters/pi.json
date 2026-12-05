@@ -1,10 +1,8 @@
 {
   "platform": "pi",
   "product": "NDAI Aegis",
-  "instructions": "AGENTS.md",
-  "tool_hooks": {
-    "before_bash": "AEGIS_AGENT=pi hooks/pre_exec.sh",
-    "before_tool": "AEGIS_AGENT=pi python3 hooks/aegis_gate.py --stdin-json"
-  },
+  "enforcement_model": "native-ts-extension-hook",
+  "extension_path": "~/.pi/agent/extensions/ndai-aegis.ts",
+  "extension_api": "pi.on('tool_call', ...)",
   "pre_commit": "hooks/pre_commit.sh"
 }

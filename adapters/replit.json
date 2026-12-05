@@ -1,9 +1,11 @@
 {
   "platform": "replit",
   "product": "NDAI Aegis",
-  "agent_instructions": "AGENTS.md",
-  "pre_command_gate": "AEGIS_AGENT=replit hooks/pre_exec.sh",
+  "enforcement_model": "repo-instruction-and-git-pre-commit",
+  "repo_files": ["replit.md", ".agents/skills/ndai-aegis/SKILL.md", ".git/hooks/pre-commit"],
+  "agent_instructions": "replit.md",
   "pre_commit_gate": "hooks/pre_commit.sh",
   "zone_2_deploy_require_confirm": true,
-  "prod_domains_protected": true
+  "prod_domains_protected": true,
+  "notes": "Replit Agent runs in a cloud container without local host CLI pre-exec hooks; enforced via replit.md, Agent Skills, and git pre-commit."
 }
