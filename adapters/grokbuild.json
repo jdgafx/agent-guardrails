@@ -1,0 +1,29 @@
+{
+  "platform": "grokbuild",
+  "aliases": ["cursor"],
+  "product": "NDAI Aegis",
+  "version": 1,
+  "hooks": {
+    "beforeShellExecution": [
+      {
+        "command": "AEGIS_AGENT=grokbuild hooks/pre_exec.sh",
+        "timeout": 5,
+        "failClosed": true
+      }
+    ],
+    "beforeMCPExecution": [
+      {
+        "command": "AEGIS_AGENT=grokbuild python3 hooks/aegis_gate.py --stdin-json",
+        "timeout": 5,
+        "failClosed": true
+      }
+    ],
+    "beforeReadFile": [
+      {
+        "command": "AEGIS_AGENT=grokbuild python3 hooks/aegis_gate.py --stdin-json",
+        "timeout": 5,
+        "failClosed": true
+      }
+    ]
+  }
+}

@@ -1,0 +1,10 @@
+{
+  "platform": "bolt",
+  "aliases": ["bolt.new"],
+  "product": "NDAI Aegis",
+  "agent_instructions": "AGENTS.md",
+  "pre_command_gate": "AEGIS_AGENT=bolt hooks/pre_exec.sh",
+  "pre_commit_gate": "hooks/pre_commit.sh",
+  "webmcp_browser_guard": "web/aegis-webmcp.js",
+  "disallow_toolautosubmit": true
+}

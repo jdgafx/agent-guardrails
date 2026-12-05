@@ -1,0 +1,10 @@
+{
+  "platform": "pi",
+  "product": "NDAI Aegis",
+  "instructions": "AGENTS.md",
+  "tool_hooks": {
+    "before_bash": "AEGIS_AGENT=pi hooks/pre_exec.sh",
+    "before_tool": "AEGIS_AGENT=pi python3 hooks/aegis_gate.py --stdin-json"
+  },
+  "pre_commit": "hooks/pre_commit.sh"
+}

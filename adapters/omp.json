@@ -1,0 +1,11 @@
+{
+  "platform": "omp",
+  "product": "NDAI Aegis",
+  "orchestrator_instructions": "AGENTS.md",
+  "cost_policy": "policy/cost-policy.json",
+  "worker_hooks": {
+    "pre_exec": "AEGIS_AGENT=omp hooks/pre_exec.sh",
+    "pre_tool": "AEGIS_AGENT=omp python3 hooks/aegis_gate.py --stdin-json",
+    "pre_commit": "hooks/pre_commit.sh"
+  }
+}

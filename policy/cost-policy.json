@@ -1,0 +1,65 @@
+{
+  "product": "NDAI Aegis",
+  "version": "1.0.0",
+  "description": "Declarative multi-model cost-tiering & concurrency routing policy for 30-50 agent autonomous fleets.",
+  "fleet_bounds": {
+    "max_parallel_agents": 50,
+    "default_parallel_workers": 12,
+    "context_meter_warn_pct": 65,
+    "context_meter_refresh_pct": 75,
+    "max_compactions_before_handoff": 3,
+    "require_worktree_isolation_for_writers": true
+  },
+  "tiers": {
+    "tier_0_scout": {
+      "label": "Tier 0 — Fast Scout & QA",
+      "models": ["gemini-flash", "hydrogen-low", "gpt-5-mini", "haiku"],
+      "use_cases": [
+        "repo_scan_and_grep",
+        "log_and_ledger_triage",
+        "headless_playwright_qa",
+        "lint_and_typecheck_verification",
+        "file_discovery"
+      ],
+      "max_cost_per_task_usd": 0.05,
+      "fallback_on_quota": "next_in_tier",
+      "safety_downgrade_allowed": false
+    },
+    "tier_1_builder": {
+      "label": "Tier 1 — Worktree Builder",
+      "models": ["hydrogen-high", "sonnet", "gpt-5-codex"],
+      "use_cases": [
+        "feature_implementation",
+        "adapter_and_hook_coding",
+        "test_suite_authoring",
+        "isolated_worktree_refactor"
+      ],
+      "max_cost_per_task_usd": 0.75,
+      "fallback_on_quota": "hydrogen-medium",
+      "safety_downgrade_allowed": false
+    },
+    "tier_2_architect": {
+      "label": "Tier 2 — Architecture & Final Gate",
+      "models": ["carbon", "neon-xhigh", "opus", "gpt-5-pro"],
+      "use_cases": [
+        "system_architecture",
+        "adversarial_security_audit",
+        "complex_merge_conflict_resolution",
+        "final_release_verification"
+      ],
+      "max_cost_per_task_usd": 3.00,
+      "fallback_on_quota": "tier_1_builder",
+      "safety_downgrade_allowed": false
+    }
+  },
+  "routing_rules": [
+    { "task_pattern": "^(scan|grep|qa|lint|check|triage|index)", "tier": "tier_0_scout" },
+    { "task_pattern": "^(build|implement|fix|test|refactor|adapter|ui)", "tier": "tier_1_builder" },
+    { "task_pattern": "^(architect|audit|merge-complex|release-gate)", "tier": "tier_2_architect" }
+  ],
+  "invariants": {
+    "zone_1_hooks_never_call_llm": true,
+    "tier_0_never_bypasses_zone_1_or_zone_2": true,
+    "fail_closed_on_budget_exhaustion": true
+  }
+}

@@ -1,0 +1,19 @@
+{
+  "platform": "claude-code",
+  "product": "NDAI Aegis",
+  "hooks": {
+    "PreToolUse": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "AEGIS_AGENT=claude-code python3 \"$AEGIS_ROOT/hooks/aegis_gate.py\" --stdin-json",
+            "timeout": 5,
+            "onFailure": "block"
+          }
+        ]
+      }
+    ],
+    "PreCommit": "hooks/pre_commit.sh"
+  }
+}

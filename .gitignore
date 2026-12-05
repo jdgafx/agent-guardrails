@@ -8,3 +8,4 @@ dist/
 tests/live/last_run.txt
 node_modules/
 .claude/worktrees/
+aegis-audit.jsonl

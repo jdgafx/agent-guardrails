@@ -1,0 +1,23 @@
+{
+  "platform": "antigravity",
+  "product": "NDAI Aegis",
+  "policy": "../policy/aegis-policy.json",
+  "cost_policy": "../policy/cost-policy.json",
+  "skill_path": "../SKILL.md",
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "run_command|write_to_file|edit_file",
+        "command": "AEGIS_AGENT=antigravity python3 hooks/aegis_gate.py --stdin-json",
+        "timeout_ms": 5000,
+        "fail_closed": true
+      }
+    ],
+    "pre_exec": "AEGIS_AGENT=antigravity hooks/pre_exec.sh"
+  },
+  "zones": {
+    "zone_0": "ALLOW",
+    "zone_1": "BLOCK",
+    "zone_2": "ESCALATE_1_LINE_GO_NOGO"
+  }
+}

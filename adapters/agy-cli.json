@@ -1,0 +1,13 @@
+{
+  "platform": "agy-cli",
+  "product": "NDAI Aegis",
+  "policy": "../policy/aegis-policy.json",
+  "hooks": {
+    "pre_exec": {
+      "command": "AEGIS_AGENT=agy-cli hooks/pre_exec.sh",
+      "fail_closed": true,
+      "exit_codes": { "allow": 0, "block": 2, "escalate": 3 }
+    },
+    "pre_commit": "hooks/pre_commit.sh"
+  }
+}

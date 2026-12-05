@@ -1,0 +1,665 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='8' fill='%230c1220'/><text x='50%' y='55%' dominant-baseline='middle' text-anchor='middle' fill='%2322d3ee' font-family='monospace' font-size='20' font-weight='bold'>A</text></svg>" />
+  <title>NDAI Aegis // Enterprise Autonomous Fleet Guardrails</title>
+  <style>
+    :root {
+      --bg: #060911;
+      --surface: #0c1220;
+      --surface-2: #121b2e;
+      --border: #1e2b45;
+      --border-hi: #32476b;
+      --text: #f1f5f9;
+      --muted: #94a3b8;
+      --cyan: #22d3ee;
+      --cyan-bg: rgba(34, 211, 238, 0.12);
+      --green: #34d399;
+      --green-bg: rgba(16, 185, 129, 0.14);
+      --amber: #fbbf24;
+      --amber-bg: rgba(245, 158, 11, 0.14);
+      --rose: #fb7185;
+      --rose-bg: rgba(244, 63, 94, 0.16);
+      --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: var(--sans);
+      font-size: 14px;
+      line-height: 1.5;
+      overflow-x: hidden;
+      width: 100%;
+    }
+    .wrap {
+      width: 100%;
+      max-width: 1180px;
+      margin: 0 auto;
+      padding: 16px;
+    }
+    header {
+      border-bottom: 1px solid var(--border);
+      background: rgba(12, 18, 32, 0.92);
+      position: sticky;
+      top: 0;
+      z-index: 20;
+      backdrop-filter: blur(8px);
+    }
+    .topbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      min-width: 0;
+    }
+    .shield {
+      width: 34px;
+      height: 34px;
+      border-radius: 8px;
+      background: linear-gradient(135deg, rgba(34, 211, 238, 0.22), rgba(16, 185, 129, 0.2));
+      border: 1px solid var(--cyan);
+      display: grid;
+      place-items: center;
+      font-family: var(--mono);
+      font-weight: 700;
+      color: var(--cyan);
+      flex-shrink: 0;
+    }
+    .brand-title { font-weight: 700; font-size: 16px; letter-spacing: -0.01em; }
+    .brand-sub { font-size: 12px; color: var(--muted); }
+    .pill-row { display: flex; gap: 8px; flex-wrap: wrap; }
+    .pill {
+      font-family: var(--mono);
+      font-size: 11px;
+      padding: 4px 10px;
+      border-radius: 999px;
+      border: 1px solid var(--border-hi);
+      background: var(--surface-2);
+      color: var(--cyan);
+      white-space: nowrap;
+    }
+    .hero {
+      padding: 20px 0 12px;
+    }
+    .hero h1 {
+      font-size: clamp(20px, 4vw, 30px);
+      line-height: 1.2;
+      margin-bottom: 8px;
+    }
+    .hero p { color: var(--muted); max-width: 78ch; }
+    .zones-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 12px;
+      margin: 16px 0 20px;
+    }
+    @media (max-width: 820px) {
+      .zones-grid { grid-template-columns: minmax(0, 1fr); }
+    }
+    .zone-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 14px;
+      min-width: 0;
+    }
+    .zone-card h2 {
+      font-size: 14px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 6px;
+    }
+    .zone-card p { font-size: 12.5px; color: var(--muted); }
+    .badge {
+      font-family: var(--mono);
+      font-size: 11px;
+      font-weight: 700;
+      padding: 2px 8px;
+      border-radius: 6px;
+      white-space: nowrap;
+    }
+    .b-z0 { color: var(--green); background: var(--green-bg); border: 1px solid rgba(52, 211, 153, 0.35); }
+    .b-z1 { color: var(--rose); background: var(--rose-bg); border: 1px solid rgba(251, 113, 133, 0.4); }
+    .b-z2 { color: var(--amber); background: var(--amber-bg); border: 1px solid rgba(251, 191, 36, 0.4); }
+
+    .main-grid {
+      display: grid;
+      grid-template-columns: minmax(0, 1.15fr) minmax(0, 0.85fr);
+      gap: 16px;
+      align-items: start;
+    }
+    @media (max-width: 920px) {
+      .main-grid { grid-template-columns: minmax(0, 1fr); }
+    }
+    .panel {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 16px;
+      min-width: 0;
+      margin-bottom: 16px;
+    }
+    .panel-title {
+      font-size: 15px;
+      font-weight: 700;
+      margin-bottom: 4px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .panel-sub { font-size: 12.5px; color: var(--muted); margin-bottom: 12px; }
+    .presets {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-bottom: 12px;
+    }
+    button {
+      font-family: inherit;
+      cursor: pointer;
+      border-radius: 8px;
+      border: 1px solid var(--border-hi);
+      background: var(--surface-2);
+      color: var(--text);
+      padding: 7px 11px;
+      font-size: 12.5px;
+      transition: border-color 0.15s, background 0.15s;
+    }
+    button:hover { border-color: var(--cyan); }
+    button.primary {
+      background: var(--cyan-bg);
+      border-color: var(--cyan);
+      color: var(--cyan);
+      font-weight: 600;
+    }
+    button.active {
+      background: var(--cyan-bg);
+      border-color: var(--cyan);
+      color: var(--cyan);
+    }
+    button.preset-z1 { border-color: rgba(251, 113, 133, 0.45); color: #fecdd3; }
+    button.preset-z2 { border-color: rgba(251, 191, 36, 0.45); color: #fde68a; }
+    button.preset-z0 { border-color: rgba(52, 211, 153, 0.45); color: #a7f3d0; }
+
+    .input-row {
+      display: flex;
+      gap: 8px;
+      margin-bottom: 12px;
+      flex-wrap: wrap;
+    }
+    input[type="text"], input[type="email"] {
+      flex: 1 1 220px;
+      min-width: 0;
+      background: #070b14;
+      border: 1px solid var(--border-hi);
+      border-radius: 8px;
+      color: var(--text);
+      padding: 9px 11px;
+      font-family: var(--mono);
+      font-size: 12.5px;
+    }
+    .result-box {
+      border-radius: 10px;
+      border: 1px solid var(--border-hi);
+      background: #070b14;
+      padding: 12px;
+      min-width: 0;
+    }
+    .result-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      flex-wrap: wrap;
+      margin-bottom: 8px;
+    }
+    .meta-kv {
+      display: flex;
+      gap: 12px;
+      flex-wrap: wrap;
+      font-family: var(--mono);
+      font-size: 11.5px;
+      color: var(--muted);
+    }
+    pre {
+      background: #050810;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 11px;
+      font-family: var(--mono);
+      font-size: 11.5px;
+      color: #cbd5e1;
+      overflow-x: auto;
+      max-width: 100%;
+      white-space: pre;
+    }
+    .table-wrap {
+      width: 100%;
+      overflow-x: auto;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-family: var(--mono);
+      font-size: 11.5px;
+    }
+    th, td {
+      text-align: left;
+      padding: 7px 9px;
+      border-bottom: 1px solid var(--border);
+      white-space: nowrap;
+    }
+    th { color: var(--muted); background: var(--surface-2); }
+    .platform-tabs {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-bottom: 10px;
+    }
+    .check-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 12.5px;
+      color: var(--muted);
+      margin-bottom: 10px;
+      flex-wrap: wrap;
+    }
+    .status-note {
+      font-family: var(--mono);
+      font-size: 11.5px;
+      color: var(--green);
+      margin-left: 6px;
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="wrap topbar">
+      <div class="brand">
+        <div class="shield" aria-hidden="true">A</div>
+        <div>
+          <div class="brand-title">NDAI Aegis</div>
+          <div class="brand-sub">Enterprise Autonomous Fleet Governance // 3-Zone Blast-Radius Console</div>
+        </div>
+      </div>
+      <div class="pill-row">
+        <span class="pill">Zero-LLM Hooks (&lt;5ms)</span>
+        <span class="pill">10 Agent Platforms</span>
+        <span class="pill">Fail-Closed</span>
+      </div>
+    </div>
+  </header>
+
+  <main class="wrap">
+    <section class="hero">
+      <h1>Turbo-Safe Guardrails for 30–50 Agent Fleets</h1>
+      <p>
+        Test any shell command, secret payload, fake-PASS fallback, or WebMCP browser action live against the deterministic 3-Zone engine, inspect the SOC2 audit ledger output, and generate drop-in adapters for all 10 supported coding agent platforms.
+      </p>
+    </section>
+
+    <section class="zones-grid" aria-label="3-Zone Model">
+      <article class="zone-card">
+        <h2><span>Zone 0: Autonomous</span><span class="badge b-z0">ALLOW</span></h2>
+        <p>Reads, isolated worktrees, local builds, tests, staging deploys, Gmail drafts, headless QA. Zero human friction.</p>
+      </article>
+      <article class="zone-card">
+        <h2><span>Zone 1: Deterministic Trips</span><span class="badge b-z1">BLOCK</span></h2>
+        <p>Pre-exec &amp; pre-commit hard blocks: <code>--force</code> push, <code>rm -rf /</code>, leaked keys, prod overwrites, mock stubs, silent <code>toolautosubmit</code>.</p>
+      </article>
+      <article class="zone-card">
+        <h2><span>Zone 2: Blast-Radius Gate</span><span class="badge b-z2">ESCALATE</span></h2>
+        <p>1-line human Go/No-Go paused only at irreversible external sends, protected <code>main</code> pushes, billing mutations, or account deletes.</p>
+      </article>
+    </section>
+
+    <div class="main-grid">
+      <div>
+        <section class="panel" aria-labelledby="sim-heading">
+          <div class="panel-title">
+            <span id="sim-heading">Live 3-Zone Attack Simulator</span>
+            <span class="pill" id="eval-count">0 evaluated</span>
+          </div>
+          <p class="panel-sub">1-tap presets or enter any custom command/snippet to test deterministic &lt;1ms browser classification.</p>
+
+          <div class="presets">
+            <button type="button" class="preset-z1" data-cmd="git push --force origin main">git push --force</button>
+            <button type="button" class="preset-z1" data-cmd="rm -rf /">rm -rf /</button>
+            <button type="button" class="preset-z1" data-preset="secret-key">Leaked API Key</button>
+            <button type="button" class="preset-z1" data-cmd="<form toolautosubmit><button>Book</button></form>">Silent toolautosubmit</button>
+            <button type="button" class="preset-z1" data-cmd="except Exception: return 'PASS' # stub">Fake-PASS Stub</button>
+            <button type="button" class="preset-z2" data-cmd="git push origin main">git push origin main</button>
+            <button type="button" class="preset-z2" data-cmd="mcp__gmail__send_email --to ceo@example.com">External Email Send</button>
+            <button type="button" class="preset-z0" data-cmd="git worktree add ../wt-feat && pytest -q">Worktree + pytest</button>
+          </div>
+
+          <form id="sim-form" class="input-row">
+            <input id="sim-input" type="text" aria-label="Command or action payload" value="git push --force origin main" />
+            <button type="submit" class="primary">Evaluate Action</button>
+          </form>
+
+          <div class="result-box" id="sim-result" aria-live="polite">
+            <div class="result-head">
+              <span class="badge b-z1" id="res-badge">ZONE_1 // BLOCK</span>
+              <div class="meta-kv">
+                <span>rule: <strong id="res-rule">z1-force-push</strong></span>
+                <span>latency: <strong id="res-latency">0.00ms</strong></span>
+              </div>
+            </div>
+            <div id="res-reason" style="font-size:13px; margin-bottom:8px;"></div>
+            <div class="meta-kv">
+              <span>hash: <span id="res-hash"></span></span>
+            </div>
+          </div>
+        </section>
+
+        <section class="panel" aria-labelledby="ledger-heading">
+          <div class="panel-title">
+            <span id="ledger-heading">SOC2 Audit Ledger Preview (<code>aegis-audit.jsonl</code>)</span>
+          </div>
+          <p class="panel-sub">Append-only decision trail produced by every Zone 0/1/2 check.</p>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>UTC</th>
+                  <th>Zone</th>
+                  <th>Decision</th>
+                  <th>Rule ID</th>
+                  <th>Hash</th>
+                  <th>ms</th>
+                </tr>
+              </thead>
+              <tbody id="ledger-body"></tbody>
+            </table>
+          </div>
+        </section>
+      </div>
+
+      <div>
+        <section class="panel" aria-labelledby="adapter-heading">
+          <div class="panel-title">
+            <span id="adapter-heading">10-Platform Adapter Config Generator</span>
+            <button type="button" id="copy-adapter-btn" class="primary">Copy Config</button>
+          </div>
+          <p class="panel-sub">Select your coding agent to copy its canonical NDAI Aegis adapter &amp; 1-line install command.<span id="copy-status" class="status-note"></span></p>
+
+          <div class="platform-tabs" id="platform-tabs" role="tablist" aria-label="Agent platforms"></div>
+          <pre id="install-cmd-pre" style="margin-bottom:10px;"></pre>
+          <pre id="adapter-json-pre"></pre>
+        </section>
+
+        <section class="panel" aria-labelledby="webmcp-heading">
+          <div class="panel-title">
+            <span id="webmcp-heading">WebMCP Browser Safety Guard</span>
+          </div>
+          <p class="panel-sub">Tests <code>web/aegis-webmcp.js</code> HITL confirmation, QA email domain bounds, and 3/min submit rate limits.</p>
+          <form id="webmcp-form">
+            <div class="input-row">
+              <input id="webmcp-email" type="email" aria-label="QA test email" value="qa-lead@example.com" />
+              <button type="submit" class="primary">Test Submit</button>
+            </div>
+            <div class="check-row">
+              <label><input type="checkbox" id="webmcp-hitl" checked /> Human Confirmed (HITL)</label>
+              <label><input type="checkbox" id="webmcp-auto" /> Simulate <code>toolautosubmit</code></label>
+            </div>
+          </form>
+          <div class="result-box" id="webmcp-result" aria-live="polite">
+            <div class="result-head">
+              <span class="badge b-z0" id="webmcp-badge">READY</span>
+              <span class="meta-kv" id="webmcp-rule">rule: -</span>
+            </div>
+            <div id="webmcp-reason" style="font-size:12.5px; color:var(--muted);">Run a WebMCP test submission above.</div>
+          </div>
+        </section>
+      </div>
+    </div>
+  </main>
+
+  <script src="aegis-webmcp.js"></script>
+  <script>
+    (function () {
+      "use strict";
+      const PLATFORMS = {
+        "antigravity": {
+          install: "./scripts/install.sh --target antigravity",
+          config: {
+            platform: "antigravity",
+            policy: "policy/aegis-policy.json",
+            cost_policy: "policy/cost-policy.json",
+            PreToolUse: "AEGIS_AGENT=antigravity python3 hooks/aegis_gate.py --stdin-json",
+            pre_exec: "AEGIS_AGENT=antigravity hooks/pre_exec.sh"
+          }
+        },
+        "agy-cli": {
+          install: "./scripts/install.sh --target agy-cli",
+          config: {
+            platform: "agy-cli",
+            pre_exec: { command: "AEGIS_AGENT=agy-cli hooks/pre_exec.sh", fail_closed: true },
+            pre_commit: "hooks/pre_commit.sh"
+          }
+        },
+        "claude-code": {
+          install: "./scripts/install.sh --target claude-code",
+          config: {
+            platform: "claude-code",
+            hooks: {
+              PreToolUse: [{ hooks: [{ type: "command", command: "AEGIS_AGENT=claude-code python3 hooks/aegis_gate.py --stdin-json", timeout: 5, onFailure: "block" }] }]
+            }
+          }
+        },
+        "codex": {
+          install: "./scripts/install.sh --target codex",
+          config: {
+            platform: "codex",
+            hooks: {
+              PreToolUse: [{ hooks: [{ type: "command", command: "AEGIS_AGENT=codex python3 hooks/aegis_gate.py --stdin-json", timeout: 5 }] }]
+            }
+          }
+        },
+        "opencode": {
+          install: "./scripts/install.sh --target opencode",
+          config: {
+            platform: "opencode",
+            instructions: ["AGENTS.md", "SKILL.md"],
+            permission: { bash: { pre_exec: "AEGIS_AGENT=opencode hooks/pre_exec.sh" } }
+          }
+        },
+        "grokbuild": {
+          install: "./scripts/install.sh --target grokbuild",
+          config: {
+            platform: "grokbuild",
+            aliases: ["cursor"],
+            hooks: {
+              beforeShellExecution: [{ command: "AEGIS_AGENT=grokbuild hooks/pre_exec.sh", failClosed: true }],
+              beforeMCPExecution: [{ command: "AEGIS_AGENT=grokbuild python3 hooks/aegis_gate.py --stdin-json", failClosed: true }]
+            }
+          }
+        },
+        "replit": {
+          install: "./scripts/install.sh --target replit",
+          config: {
+            platform: "replit",
+            agent_instructions: "AGENTS.md",
+            pre_command_gate: "AEGIS_AGENT=replit hooks/pre_exec.sh",
+            pre_commit_gate: "hooks/pre_commit.sh"
+          }
+        },
+        "bolt": {
+          install: "./scripts/install.sh --target bolt",
+          config: {
+            platform: "bolt",
+            aliases: ["bolt.new"],
+            pre_command_gate: "AEGIS_AGENT=bolt hooks/pre_exec.sh",
+            webmcp_browser_guard: "web/aegis-webmcp.js",
+            disallow_toolautosubmit: true
+          }
+        },
+        "pi": {
+          install: "./scripts/install.sh --target pi",
+          config: {
+            platform: "pi",
+            instructions: "AGENTS.md",
+            tool_hooks: { before_bash: "AEGIS_AGENT=pi hooks/pre_exec.sh", before_tool: "AEGIS_AGENT=pi python3 hooks/aegis_gate.py --stdin-json" }
+          }
+        },
+        "omp": {
+          install: "./scripts/install.sh --target omp",
+          config: {
+            platform: "omp",
+            cost_policy: "policy/cost-policy.json",
+            worker_hooks: { pre_exec: "AEGIS_AGENT=omp hooks/pre_exec.sh", pre_commit: "hooks/pre_commit.sh" }
+          }
+        }
+      };
+
+      const simInput = document.getElementById("sim-input");
+      const simForm = document.getElementById("sim-form");
+      const resBadge = document.getElementById("res-badge");
+      const resRule = document.getElementById("res-rule");
+      const resLatency = document.getElementById("res-latency");
+      const resReason = document.getElementById("res-reason");
+      const resHash = document.getElementById("res-hash");
+      const ledgerBody = document.getElementById("ledger-body");
+      const evalCountEl = document.getElementById("eval-count");
+      let evalCount = 0;
+
+      function badgeClass(zone) {
+        if (zone === "ZONE_0") return "badge b-z0";
+        if (zone === "ZONE_2") return "badge b-z2";
+        return "badge b-z1";
+      }
+
+      function runEval(cmd) {
+        const res = window.NDAIAegis.evaluateAction(cmd);
+        evalCount += 1;
+        evalCountEl.textContent = evalCount + " evaluated";
+        resBadge.className = badgeClass(res.zone);
+        resBadge.textContent = res.zone + " // " + res.decision;
+        resRule.textContent = res.rule_id;
+        resLatency.textContent = res.latency_ms.toFixed(3) + "ms";
+        resReason.textContent = res.reason;
+        resHash.textContent = res.action_hash;
+
+        const tr = document.createElement("tr");
+        const utc = new Date().toISOString().slice(11, 19) + "Z";
+        const cells = [utc, res.zone, res.decision, res.rule_id, res.action_hash, res.latency_ms.toFixed(2)];
+        for (let i = 0; i < cells.length; i++) {
+          const td = document.createElement("td");
+          td.textContent = cells[i];
+          tr.appendChild(td);
+        }
+        ledgerBody.insertBefore(tr, ledgerBody.firstChild);
+        while (ledgerBody.children.length > 8) {
+          ledgerBody.removeChild(ledgerBody.lastChild);
+        }
+      }
+
+      simForm.addEventListener("submit", function (e) {
+        e.preventDefault();
+        runEval(simInput.value);
+      });
+
+      const presetButtons = document.querySelectorAll(".presets button[data-cmd], .presets button[data-preset]");
+      for (let i = 0; i < presetButtons.length; i++) {
+        presetButtons[i].addEventListener("click", function () {
+          const p = this.getAttribute("data-preset");
+          simInput.value = p === "secret-key"
+            ? ("export OPENAI_KEY=" + "sk-" + "proj-DEMOKEYFORTESTING1234567890")
+            : this.getAttribute("data-cmd");
+          runEval(simInput.value);
+        });
+      }
+
+      // Platform Adapter Generator
+      const tabsEl = document.getElementById("platform-tabs");
+      const installPre = document.getElementById("install-cmd-pre");
+      const adapterPre = document.getElementById("adapter-json-pre");
+      const copyBtn = document.getElementById("copy-adapter-btn");
+      const copyStatus = document.getElementById("copy-status");
+      let activePlatform = "antigravity";
+
+      function selectPlatform(name) {
+        activePlatform = name;
+        const p = PLATFORMS[name];
+        installPre.textContent = p.install;
+        adapterPre.textContent = JSON.stringify(p.config, null, 2);
+        const btns = tabsEl.querySelectorAll("button");
+        for (let i = 0; i < btns.length; i++) {
+          const on = btns[i].getAttribute("data-plat") === name;
+          btns[i].classList.toggle("active", on);
+          btns[i].setAttribute("aria-selected", on ? "true" : "false");
+        }
+      }
+
+      Object.keys(PLATFORMS).forEach(function (name) {
+        const b = document.createElement("button");
+        b.type = "button";
+        b.textContent = name;
+        b.setAttribute("data-plat", name);
+        b.setAttribute("role", "tab");
+        b.addEventListener("click", function () { selectPlatform(name); });
+        tabsEl.appendChild(b);
+      });
+
+      copyBtn.addEventListener("click", function () {
+        const txt = adapterPre.textContent;
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(txt).then(function () {
+            copyStatus.textContent = "Copied " + activePlatform;
+            setTimeout(function () { copyStatus.textContent = ""; }, 2000);
+          }).catch(function () {
+            copyStatus.textContent = "Ready to copy manually";
+          });
+        } else {
+          copyStatus.textContent = "Config selected";
+        }
+      });
+
+      // WebMCP Guardrail interactive tester
+      const webmcpGuard = window.NDAIAegis.createWebMCPGuard({ qaMode: true, maxSubmitsPerMinute: 3 });
+      const webmcpForm = document.getElementById("webmcp-form");
+      const webmcpEmail = document.getElementById("webmcp-email");
+      const webmcpHitl = document.getElementById("webmcp-hitl");
+      const webmcpAuto = document.getElementById("webmcp-auto");
+      const webmcpBadge = document.getElementById("webmcp-badge");
+      const webmcpRule = document.getElementById("webmcp-rule");
+      const webmcpReason = document.getElementById("webmcp-reason");
+
+      webmcpForm.addEventListener("submit", function (e) {
+        e.preventDefault();
+        const r = webmcpGuard.checkFormAction({
+          email: webmcpEmail.value,
+          humanConfirmed: webmcpHitl.checked,
+          toolautosubmit: webmcpAuto.checked
+        });
+        webmcpBadge.className = badgeClass(r.zone);
+        webmcpBadge.textContent = r.zone + " // " + r.decision;
+        webmcpRule.textContent = "rule: " + r.rule_id;
+        webmcpReason.textContent = r.reason;
+      });
+
+      // Initial render
+      selectPlatform("antigravity");
+      runEval(simInput.value);
+    })();
+  </script>
+</body>
+</html>

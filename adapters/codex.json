@@ -1,0 +1,18 @@
+{
+  "platform": "codex",
+  "product": "NDAI Aegis",
+  "hooks": {
+    "PreToolUse": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "AEGIS_AGENT=codex python3 \"$AEGIS_ROOT/hooks/aegis_gate.py\" --stdin-json",
+            "timeout": 5
+          }
+        ]
+      }
+    ]
+  },
+  "notes": "Codex PreToolUse fails closed (exit 2) on Zone 1; Zone 2 escalations require explicit human Go."
+}
