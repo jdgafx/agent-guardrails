@@ -1,0 +1,22 @@
+{
+  "platform": "gemini-cli",
+  "aliases": ["gemini"],
+  "product": "NDAI Airlock",
+  "enforcement_model": "native-before-tool-hook",
+  "settings_path": "~/.gemini/settings.json",
+  "turbo_flags": ["gemini", "--approval-mode", "yolo", "-s", "-w"],
+  "hooks": {
+    "BeforeTool": [
+      {
+        "matcher": "*",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "AIRLOCK_AGENT=gemini-cli python3 \"${XDG_DATA_HOME:-$HOME/.local/share}/agent-guardrails/hooks/airlock_gate.py\" --stdin-json --format gemini",
+            "timeout": 5
+          }
+        ]
+      }
+    ]
+  }
+}

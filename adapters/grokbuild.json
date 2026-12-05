@@ -1,28 +1,30 @@
 {
   "platform": "grokbuild",
   "aliases": ["cursor"],
-  "product": "NDAI Aegis",
+  "product": "NDAI Airlock",
   "enforcement_model": "native-pre-tool-hook",
   "hooks_paths": ["~/.cursor/hooks.json", ".cursor/hooks.json", "~/.grokbuild/hooks.json"],
+  "turbo_flags": ["cursor-agent", "-f"],
+  "turbo_settings": { "autoRun": true },
   "version": 1,
   "hooks": {
     "beforeShellExecution": [
       {
-        "command": "AEGIS_AGENT=grokbuild python3 hooks/aegis_gate.py --stdin-json --format cursor",
+        "command": "AIRLOCK_AGENT=grokbuild python3 \"${XDG_DATA_HOME:-$HOME/.local/share}/agent-guardrails/hooks/airlock_gate.py\" --stdin-json --format cursor",
         "timeout": 5,
         "failClosed": true
       }
     ],
     "beforeMCPExecution": [
       {
-        "command": "AEGIS_AGENT=grokbuild python3 hooks/aegis_gate.py --stdin-json --format cursor",
+        "command": "AIRLOCK_AGENT=grokbuild python3 \"${XDG_DATA_HOME:-$HOME/.local/share}/agent-guardrails/hooks/airlock_gate.py\" --stdin-json --format cursor",
         "timeout": 5,
         "failClosed": true
       }
     ],
     "beforeReadFile": [
       {
-        "command": "AEGIS_AGENT=grokbuild python3 hooks/aegis_gate.py --stdin-json --format cursor",
+        "command": "AIRLOCK_AGENT=grokbuild python3 \"${XDG_DATA_HOME:-$HOME/.local/share}/agent-guardrails/hooks/airlock_gate.py\" --stdin-json --format cursor",
         "timeout": 5,
         "failClosed": true
       }

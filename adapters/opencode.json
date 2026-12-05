@@ -1,8 +1,8 @@
 {
   "platform": "opencode",
-  "product": "NDAI Aegis",
+  "product": "NDAI Airlock",
   "enforcement_model": "native-js-plugin-hook",
-  "plugin_path": "~/.config/opencode/plugins/ndai-aegis.js",
+  "plugin_path": "~/.config/opencode/plugins/ndai-airlock.js",
   "config_path": "~/.config/opencode/opencode.json",
   "hook_event": "tool.execute.before",
   "turbo_flags": ["opencode", "--auto"],

@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://github.com/jdgafx/agent-guardrails/blob/main/policy/aegis-policy.schema.json",
-  "title": "NDAI Aegis 3-Zone Policy Schema",
+  "$id": "https://github.com/jdgafx/agent-guardrails/blob/main/policy/airlock-policy.schema.json",
+  "title": "NDAI Airlock 3-Zone Policy Schema",
   "type": "object",
   "required": ["product", "version", "model", "fail_mode", "zones"],
   "properties": {

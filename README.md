@@ -1,12 +1,23 @@
-# NDAI Aegis [![CI](https://github.com/jdgafx/agent-guardrails/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/jdgafx/agent-guardrails/actions/workflows/ci.yml)
+# <img src="web/airlock-emblem.svg" width="28" height="28" alt="NDAI Airlock emblem" align="absmiddle" /> NDAI Airlock [![CI](https://github.com/jdgafx/agent-guardrails/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/jdgafx/agent-guardrails/actions/workflows/ci.yml)
 
-**Turbo-Safe Guardrails for Autonomous Agent Fleets — 3-Zone Asymmetric Blast-Radius Gating.**
+**3-Zone Guardrails for Autonomous Agents — Asymmetric Blast-Radius Containment.**
 
-`NDAI Aegis` is an enterprise, agent-agnostic security and governance framework engineered for high-velocity autonomous fleets (30–50 concurrent coding agents in Turbo Mode without handicapping execution speed). It combines **sub-5ms deterministic pre-exec/pre-commit hooks**, **10 universal agent adapters**, a **zero-mock / fail-closed gate**, a **SOC2-style JSONL audit ledger**, **declarative multi-model cost tiering**, and a **mobile-first interactive 3-Zone Attack Simulator & Config Generator**.
+`NDAI Airlock` is an enterprise, agent-agnostic security and governance framework engineered for high-velocity autonomous fleets (30–50 concurrent coding agents in Turbo Mode without handicapping execution speed). It combines **sub-5ms deterministic pre-exec/pre-commit hooks**, **12 universal agent adapters** (Antigravity, AGY CLI, Muse Code, Claude Code, Codex, Gemini CLI, OpenCode, GrokBuild/Cursor, Replit, Bolt, Pi, and OMP), a **zero-mock / fail-closed gate**, a **SOC2-style JSONL audit ledger**, **declarative multi-model cost tiering**, and a **Palo Alto SOC-precision 3-Zone Attack Simulator & Config Generator**.
 
-- **Zero LLM latency on safety checks:** Deterministic bash + Python stdlib rules run in `<5ms` (benchmarked ~2–3ms cold process).
+- **Zero LLM latency on safety checks:** Deterministic bash + Python stdlib rules run in `<5ms` (benchmarked ~3.5ms cold process).
 - **Fail-closed:** Missing policies, malformed payloads, leaked secrets, or stub fallbacks exit non-zero (`BLOCK`).
-- **Universal 10-Platform Support:** Antigravity, AGY CLI, Claude Code, Codex, OpenCode, GrokBuild (ex-Cursor), Replit, Bolt / Bolt.new, Pi, and OMP.
+- **Universal 12-Platform Support:** Antigravity, AGY CLI, Muse Code, Claude Code, Codex, Gemini CLI, OpenCode, GrokBuild (ex-Cursor), Replit, Bolt / Bolt.new, Pi, and OMP.
+
+---
+
+## Cybersecurity Engineering Origin
+
+**NDAI Airlock** was designed and engineered by **Chris Gentile**, drawing directly on his real-world background in **cybersecurity and cybersecurity engineering**. Rather than treating LLM system prompts as a security boundary or forcing blanket human confirmation fatigue onto every tool call, NDAI Airlock applies classic defense-in-depth engineering to autonomous coding fleets:
+
+- **Asymmetric Blast-Radius Containment:** Separates reversible local worktree actions (Zone 0) from deterministic `<5ms` hard trips (Zone 1) and true external blast-radius gates (Zone 2).
+- **Deterministic Fail-Closed Enforcement:** Zero-LLM pre-execution and git index pre-commit hooks abort immediately (`exit 2`) if policies are unreadable, inputs are malformed, TOCTOU staging tricks are attempted, or audit ledger writes fail.
+- **Zero-Trust Credential & Worktree Isolation:** Blocks direct, symlinked, or ANSI-C/quote-obfuscated access to `.env`, SSH/cloud keys, and environment dumps while keeping parallel writers in isolated worktrees.
+- **Tamper-Evident Cryptographic Audit Chains:** Pairs append-only SOC2 JSONL telemetry (`airlock-audit.jsonl`) with SHA-256 hash-chained audit verification (`Log chain: OK / BROKEN`) so post-hoc log tampering is detected immediately.
 
 ---
 
@@ -22,9 +33,9 @@
 
 ## Get started
 
-### Option A: Universal NDAI Aegis Install (All 10 Agent Platforms + Git Hooks)
+### Option A: Universal NDAI Airlock Install (All 12 Agent Platforms + Git Hooks)
 
-One command installs `aegis-gate`, `guardrails`, git `pre-commit` hooks, and adapter configs for **Antigravity, AGY CLI, Claude Code, Codex, OpenCode, GrokBuild, Replit, Bolt, Pi, and OMP**:
+One command installs `airlock-gate`, `guardrails`, git `pre-commit` hooks, and native adapter configs for **Antigravity IDE, `agy` CLI (`Antigravity CLI`), Muse Code, Claude Code, Codex, Gemini CLI, OpenCode, GrokBuild/Cursor, Replit, Bolt, Pi, and OMP**:
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/jdgafx/agent-guardrails/main/scripts/install.sh | sh
@@ -34,12 +45,14 @@ Or install selectively from a local clone:
 
 ```bash
 ./scripts/install.sh --target all --repo /path/to/your-repo
-./scripts/install.sh --target codex          # or antigravity, agy-cli, claude-code, opencode, grokbuild, replit, bolt, pi, omp, git-hooks
+./scripts/install.sh --target agy-cli        # Antigravity CLI (agy --mode auto --sandbox)
+./scripts/install.sh --target muse           # or antigravity, claude-code, codex, gemini-cli, opencode, grokbuild, replit, bolt, pi, omp, git-hooks
 ```
 
-Run the live latency & fail-closed bench-test immediately:
+Run the reproducible cold red-team & `<5ms` latency benchmark suite immediately:
 
 ```bash
+./scripts/redteam-bench.sh
 ./scripts/bench_test.sh
 ./tests/run_guardrail_tests.sh
 ```
@@ -77,26 +90,27 @@ It uses only the Python standard library. No API key, no account, no pip install
 ## What it does
 
 ### 1. Canonical Policy & Cost-Tiering (`policy/`)
-- [`policy/aegis-policy.json`](policy/aegis-policy.json) — Single canonical source of truth for Zone 0 / Zone 1 / Zone 2 rules and WebMCP bounds.
+- [`policy/airlock-policy.json`](policy/airlock-policy.json) — Single canonical source of truth for Zone 0 / Zone 1 / Zone 2 rules and WebMCP bounds.
 - [`policy/cost-policy.json`](policy/cost-policy.json) — Declarative multi-model routing (`Tier 0` `gemini-3.8-flash`/`claude-haiku-4-5`/`gpt-5-mini` for scans & QA, `Tier 1` `claude-sonnet-4-6`/`gpt-5-codex` for builds, `Tier 2` `claude-opus-4-6`/`gpt-5-pro` for architecture & final gates).
 
 ### 2. Deterministic `<5ms` Hooks & SOC2 Ledger (`hooks/`)
 - [`hooks/pre_exec.sh`](hooks/pre_exec.sh) — Zero-fork `<5ms` pre-exec command gate (`0` Allow / `2` Block / `3` Escalate).
 - [`hooks/pre_commit.sh`](hooks/pre_commit.sh) — Fail-closed git pre-commit gate running prod-config protection, secret scanning, and zero-mock verification.
-- [`hooks/aegis_gate.py`](hooks/aegis_gate.py) — Canonical Python 3-Zone evaluator supporting `--cmd`, `--path`, `--tool`, `--stdin-json`.
+- [`hooks/airlock_gate.py`](hooks/airlock_gate.py) — Canonical Python 3-Zone evaluator supporting `--cmd`, `--path`, `--tool`, `--stdin-json`.
 - [`hooks/zero_mock_gate.py`](hooks/zero_mock_gate.py) — Blocks `PASS`-on-error fallbacks, `return true // TODO` stubs, `|| true`, and synthetic bypass tokens.
 - [`hooks/secret_scan.py`](hooks/secret_scan.py) — Scans staged files and payloads for Anthropic, OpenAI, Google, AWS, GitHub, Slack, Stripe keys, private PEM keys, and `.env`/credential paths.
-- [`hooks/ledger.py`](hooks/ledger.py) — Appends SOC2-style records (`timestamp`, `agent`, `repo`, `zone`, `rule_id`, `action_hash`, `decision`, `latency_ms`) to `aegis-audit.jsonl`.
+- [`hooks/ledger.py`](hooks/ledger.py) — Appends SOC2-style records (`timestamp`, `agent`, `repo`, `zone`, `rule_id`, `action_hash`, `decision`, `latency_ms`) to `airlock-audit.jsonl`.
 
-### 3. Universal Agent Adapters (`adapters/` + `SKILL.md` + `AGENTS.md`)
-- Canonical [`SKILL.md`](SKILL.md) and [`AGENTS.md`](AGENTS.md) plus drop-in configs in [`adapters/`](adapters/README.md) for **Antigravity, AGY CLI, Claude Code, Codex, OpenCode, GrokBuild (ex-Cursor), Replit, Bolt / Bolt.new, Pi, and OMP**.
+### 3. Universal 12-Platform Agent Adapters (`adapters/` + `SKILL.md` + `AGENTS.md`)
+- Canonical [`SKILL.md`](SKILL.md) and [`AGENTS.md`](AGENTS.md) plus drop-in native configs in [`adapters/`](adapters/README.md) for **Antigravity IDE (`antigravity.json`), Antigravity CLI (`agy` via `agy-cli.json`), Muse Code (`muse.json`), Claude Code (`claude-code.json`), Codex (`codex.json`), Gemini CLI (`gemini-cli.json`), OpenCode (`opencode.json`), GrokBuild / Cursor (`grokbuild.json`), Replit (`replit.json`), Bolt / Bolt.new (`bolt.json`), Pi (`pi.json`), and OMP (`omp.json`)**.
 
-### 4. Turbo Operating Blueprint (`docs/TURBO_OPERATING_MODEL.md`)
-- Complete architecture for running 30–50 parallel agents in isolated worktrees with context-meter thresholds (`65%` warn / `75%` refresh), cost-optimal model tiering, and 1-line human Go/No-Go tables.
+### 4. Formal Threat Model & Turbo Operating Blueprint (`THREAT_MODEL.md` + `docs/`)
+- [`THREAT_MODEL.md`](THREAT_MODEL.md) — Formal 3-Zone security invariants, adversary assumptions, canonical `realpath` symlink resolution, shell lexer/control/bidi normalization, cryptographic SHA-256 / FNV-64 hash-chained audit verification, and explicit OS sandbox vs user-space hook trust boundaries.
+- [`docs/TURBO_OPERATING_MODEL.md`](docs/TURBO_OPERATING_MODEL.md) — Complete architecture for running 30–50 parallel agents in isolated worktrees with context-meter thresholds (`65%` warn / `75%` refresh), cost-optimal model tiering, and 1-line human Go/No-Go tables.
 
-### 5. WebMCP Browser Guardrails & Mobile-First Attack Simulator (`web/`)
-- [`web/aegis-webmcp.js`](web/aegis-webmcp.js) — Stack-agnostic browser/WebMCP guardrail blocking silent `toolautosubmit`, enforcing HITL confirmation on bookings/forms, and bounding QA test emails (`@example.com`, `@aegis-test.invalid`) and submit rates.
-- [`web/index.html`](web/index.html) — Zero-build, mobile-responsive enterprise console featuring a **Live 3-Zone Attack Simulator** (1-tap attack presets + custom command tester) and an **Instant 10-Platform Adapter Config Generator**.
+### 5. WebMCP Browser Guardrails & Reverse-Dark-Mode SOC Console (`web/`)
+- [`web/airlock-webmcp.js`](web/airlock-webmcp.js) — Stack-agnostic browser/WebMCP guardrail blocking silent `toolautosubmit`, enforcing HITL confirmation on bookings/forms, and bounding QA test emails (`@example.com`, `@airlock-test.invalid`) and submit rates.
+- [`web/index.html`](web/index.html) — Zero-build Reverse-Dark-Mode SOC Threat-Telemetry Console featuring the bespoke `NDAI Airlock` emblem, a **Live 3-Zone Command Intercept Simulator**, and a **12-Platform Native Adapter Config Matrix**.
 
 ### 6. Legacy Plugin & Hook Matrix (`packages/`)
 
@@ -110,14 +124,15 @@ It uses only the Python standard library. No API key, no account, no pip install
 
 ## Known limits
 
-- Shell text obfuscation (`cat .e""nv`) can evade plain string matching unless OS sandbox isolation is enabled ([THREAT_MODEL](docs/THREAT_MODEL.md)).
+- NDAI Airlock is a deterministic user-space pre-execution, pre-commit, and DOM gate, not an OS kernel sandbox: opaque multi-file programs (`python3 app.py`) that contain no forbidden tokens at invocation time, inherited env vars inside allowed test runners, and same-UID interactive processes outside the agent harness require OS sandboxing (`agy --sandbox`, `codex -s workspace-write`, Claude Code `isolation`, or container separation). See [`THREAT_MODEL.md`](THREAT_MODEL.md) and [`docs/THREAT_MODEL.md`](docs/THREAT_MODEL.md).
 - CI runs on Linux. macOS and Windows are not tested, and the plugin needs `python3` on PATH ([ARCHITECTURE](docs/ARCHITECTURE.md#known-gaps)).
 
 ## Develop & Verify
 
 ```bash
+./scripts/redteam-bench.sh       # 181-vector cold red-team + hash-chain + <5ms benchmark (also: npm test)
 ./scripts/bench_test.sh          # Real <5ms latency + 100% Zone-1 block / 0% Zone-0 FP bench
-./tests/run_guardrail_tests.sh   # Isolated 10-adapter + hooks + WebMCP + Playwright mobile/desktop suite
+./tests/run_guardrail_tests.sh   # Isolated 12-adapter + hooks + WebMCP + Playwright mobile/desktop suite
 make build                       # Rebuild vendored plugin copy
 make lint                        # ruff check
 make test                        # Full Python unit, e2e, and acceptance suite

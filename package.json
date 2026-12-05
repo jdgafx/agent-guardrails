@@ -3,6 +3,7 @@
   "private": true,
   "description": "Dev-only gate for index.html (the dashboard). Not part of the Python packages.",
   "scripts": {
+    "test": "bash ./scripts/redteam-bench.sh",
     "check:dashboard": "node tests/dashboard-check.mjs index.html"
   },
   "devDependencies": {

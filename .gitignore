@@ -7,6 +7,9 @@ __pycache__/
 dist/
 tests/live/last_run.txt
 node_modules/
-.claude/worktrees/
-aegis-audit.jsonl
+.claude/
+airlock-audit.jsonl
+airlock-audit.jsonl.head
+graphify-out/
 CLAUDE.md
+RESUME.md

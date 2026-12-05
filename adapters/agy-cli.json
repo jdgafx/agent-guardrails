@@ -1,21 +1,22 @@
 {
   "platform": "agy-cli",
-  "product": "NDAI Aegis",
+  "product": "NDAI Airlock",
   "enforcement_model": "native-pre-tool-hook",
   "hooks_path": "~/.gemini/config/hooks.json",
   "workspace_hooks_path": ".agents/hooks.json",
   "settings_path": "~/.gemini/antigravity-cli/settings.json",
-  "skill_path": "~/.gemini/config/skills/ndai-aegis/SKILL.md",
+  "skill_path": "~/.gemini/config/skills/ndai-airlock/SKILL.md",
   "turbo_flags": ["agy", "--mode", "auto", "--sandbox"],
+  "headless_turbo_flags": ["agy", "-p", "--dangerously-skip-permissions", "--sandbox"],
   "hooks": {
-    "ndai-aegis": {
+    "ndai-airlock": {
       "PreToolUse": [
         {
           "matcher": "*",
           "hooks": [
             {
               "type": "command",
-              "command": "AEGIS_AGENT=agy-cli python3 hooks/aegis_gate.py --stdin-json --format antigravity",
+              "command": "AIRLOCK_AGENT=${AIRLOCK_AGENT:-antigravity} python3 \"${XDG_DATA_HOME:-$HOME/.local/share}/agent-guardrails/hooks/airlock_gate.py\" --stdin-json --format antigravity",
               "timeout": 5
             }
           ]

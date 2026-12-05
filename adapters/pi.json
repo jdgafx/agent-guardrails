@@ -1,8 +1,9 @@
 {
   "platform": "pi",
-  "product": "NDAI Aegis",
+  "product": "NDAI Airlock",
   "enforcement_model": "native-ts-extension-hook",
-  "extension_path": "~/.pi/agent/extensions/ndai-aegis.ts",
+  "extension_path": "~/.pi/agent/extensions/ndai-airlock.ts",
   "extension_api": "pi.on('tool_call', ...)",
+  "turbo_flags": ["pi", "--approve"],
   "pre_commit": "hooks/pre_commit.sh"
 }

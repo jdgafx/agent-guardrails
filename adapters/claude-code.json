@@ -1,6 +1,6 @@
 {
   "platform": "claude-code",
-  "product": "NDAI Aegis",
+  "product": "NDAI Airlock",
   "enforcement_model": "native-pre-tool-hook",
   "settings_path": "~/.claude/settings.json",
   "turbo_flags": ["claude", "--permission-mode", "auto"],
@@ -14,12 +14,13 @@
         "hooks": [
           {
             "type": "command",
-            "command": "AEGIS_AGENT=claude-code python3 hooks/aegis_gate.py --stdin-json --format claude",
+            "command": "AIRLOCK_AGENT=claude-code python3 \"${XDG_DATA_HOME:-$HOME/.local/share}/agent-guardrails/hooks/airlock_gate.py\" --stdin-json --format claude",
             "timeout": 5,
             "onFailure": "block"
           }
         ]
       }
     ]
-  }
+  },
+  "notes": "Do not launch claude --bare without --settings, as --bare skips user settings.json hooks."
 }

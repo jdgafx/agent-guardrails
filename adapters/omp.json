@@ -1,10 +1,10 @@
 {
   "platform": "omp",
-  "product": "NDAI Aegis",
+  "product": "NDAI Airlock",
   "enforcement_model": "native-ts-extension-hook",
-  "extension_path": "~/.omp/agent/extensions/ndai-aegis.ts",
-  "cost_overlay_path": "~/.omp/agent/aegis-cost-overlay.yml",
-  "turbo_flags": ["omp", "--plan-yolo", "--prewalk"],
+  "extension_path": "~/.omp/agent/extensions/ndai-airlock.ts",
+  "cost_overlay_path": "~/.omp/agent/airlock-cost-overlay.yml",
+  "turbo_flags": ["omp", "--approval-mode=yolo", "--plan-yolo", "--prewalk"],
   "cost_policy": "policy/cost-policy.json",
   "pre_commit": "hooks/pre_commit.sh"
 }

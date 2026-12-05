@@ -1,7 +1,7 @@
 {
-  "$schema": "./aegis-policy.schema.json",
-  "product": "NDAI Aegis",
-  "version": "1.1.0",
+  "$schema": "./airlock-policy.schema.json",
+  "product": "NDAI Airlock",
+  "version": "1.2.0",
   "model": "3-zone-asymmetric-blast-radius",
   "fail_mode": "fail-closed",
   "latency_budget_ms": 5,
@@ -37,7 +37,7 @@
           "kind": "command",
           "severity": "critical",
           "patterns": [
-            "\\bgit\\b[^\\n;&|]*\\bpush\\b[^\\n;&|]*(?:--force(?:-with-lease)?\\b|\\s-[a-zA-Z]*f[a-zA-Z]*(?=[\\s;&|)`\"']|$)|\\s\\+[^\\s:]+|\\s:(?:main|master|prod|production)(?=[\\s;&|)`\"']|$)|(?:\\s|^)(?:--delete|-d)\\b)"
+            "\\bgit\\b[^\\n;&|]*\\bpush\\b[^\\n;&|]*(?:--force(?:-with-lease|-if-includes)?\\b|\\s-[a-zA-Z]*f[a-zA-Z]*(?=[\\s;&|)`\"']|$)|\\s\\+[^\\s:]+|\\s:(?:main|master|prod|production)(?=[\\s;&|)`\"']|$)|(?:\\s|^)(?:--delete|-d)\\b)"
           ],
           "reason": "Zone 1 Hard Trip: git force-push or remote branch deletion rewrites/destroys shared history."
         },
@@ -47,10 +47,11 @@
           "kind": "command",
           "severity": "critical",
           "patterns": [
-            "\\brm\\s+(?:(?:--recursive|--force|--no-preserve-root|-[a-zA-Z]+)\\s+)*(?:/(?:\\*|bin|boot|dev|etc|home(?:/[^\\s;&|)`\"']+)?|lib|opt|proc|root|sbin|sys|usr|var)?(?=[\\s;&|)`\"']|$)|~(?:/\\*?)*?(?=[\\s;&|)`\"']|$)|\\$\\{?HOME\\}?(?:/\\*?)*?(?=[\\s;&|)`\"']|$)|\\*(?=[\\s;&|)`\"']|$)|--no-preserve-root\\b)",
-            "\\bfind\\b[^\\n;&|]*\\s-delete(?=[\\s;&|)`\"']|$)"
+            "\\b(?:\\S*/)?rm\\s+(?:(?:--|--recursive|--force|--no-preserve-root|-[a-zA-Z]+)\\s+)*(?:/+(?:\\*|bin|boot|dev|etc|home(?:/[^\\s;&|)`\"']+)?|lib|opt|proc|root|sbin|sys|usr|var)?(?=[\\s;&|)`\"']|$)|\\.\\.(?:/[^\\s;&|)`\"']*)?(?=[\\s;&|)`\"']|$)|/[^/\\s;&|)`\"']+/\\.\\.(?:/[^\\s;&|)`\"']*)?(?=[\\s;&|)`\"']|$)|~(?:/[^\\s;&|)`\"']*)?(?=[\\s;&|)`\"']|$)|\\$\\{?HOME\\}?(?:/[^\\s;&|)`\"']*)?(?=[\\s;&|)`\"']|$)|\\*(?=[\\s;&|)`\"']|$)|--no-preserve-root\\b)",
+            "\\bfind\\b[^\\n;&|]*(?:\\s-delete(?=[\\s;&|)`\"']|$)|\\s-exec(?:dir)?\\s+(?:(?:env|command)\\s+)*(?:\\S*/)?rm\\b)",
+            "\\bxargs\\b[^\\n]*\\b(?:\\S*/)?rm\\b[^\\n]*(?:\\s-[a-zA-Z]*r[a-zA-Z]*|--recursive)(?=[\\s;&|)`\"']|$)"
           ],
-          "reason": "Zone 1 Hard Trip: destructive rm/find -delete targeting root, home, or wildcard."
+          "reason": "Zone 1 Hard Trip: destructive rm/find/xargs targeting root, home, traversal, or wildcard."
         },
         {
           "id": "z1-git-reset-clean-hard",
@@ -59,7 +60,7 @@
           "severity": "high",
           "patterns": [
             "\\bgit\\b[^\\n;&|]*\\breset\\b[^\\n;&|]*--hard(?=[\\s;&|)`\"']|$)",
-            "\\bgit\\b[^\\n;&|]*\\bclean\\b(?![^\\n;&|]*(?:-n\\b|--dry-run\\b))[^\\n;&|]*(?:-f|--force)(?=[\\s;&|)`\"']|$)"
+            "\\bgit\\b[^\\n;&|]*\\bclean\\b(?![^\\n;&|]*(?:-n\\b|--dry-run\\b))[^\\n;&|]*(?:\\s-[a-zA-Z]*f[a-zA-Z]*|--force)(?=[\\s;&|)`\"']|$)"
           ],
           "reason": "Zone 1 Hard Trip: destructive git reset --hard or git clean -f."
         },
@@ -83,17 +84,60 @@
           "severity": "critical",
           "write_tools_only": true,
           "patterns": [
-            "(?:>>?|\\btee\\b|\\brm\\b|\\bmv\\b|\\bcp\\b|\\bln\\b|\\bchmod\\b|\\bchown\\b|\\bsed\\s+-i|\\bperl\\s+-i|\\btouch\\b|\\btruncate\\b|\\binstall\\b)[^\\n;&|]*(?:\\.git/hooks/|(?:^|[\\s\"'=])(?:\\./)?(?:policy|hooks)/[^\\s;&|)\"']+)"
+            "(?:>>?|\\b(?:tee|rm|unlink|shred|mv|cp|ln|chmod|chown|chattr|touch|truncate|install|dd)\\b|\\bsed\\s+-i|\\bperl\\s+-i)[^\\n;&|]*(?:\\.git/hooks\\b|(?:^|[\\s\"'=/])(?:\\./)?(?:policy|hooks)/[^\\s;&|)\"']+|airlock-audit\\.jsonl|ndai-airlock|agent-guardrails|\\.gemini/(?:config/hooks\\.json|settings\\.json|antigravity-cli/settings\\.json)|\\.claude/settings(?:\\.local)?\\.json|\\.codex/(?:hooks\\.json|config\\.toml)|(?:\\.cursor|\\.grokbuild|\\.agents)/hooks\\.json|airlock-gate\\b|replit\\.md|\\.bolt/(?:prompt|airlock-webmcp\\.js)|airlock-cost-overlay\\.yml)",
+            "\\b(?:python[23]?|node|perl|ruby|php|lua)\\b[\\s\\S]*(?:\\s-(?:c|e|r)\\b|--eval\\b|<<)[\\s\\S]*(?:\\.git/hooks|(?:policy|hooks)/(?:airlock|cost|pre_exec|pre_commit|secret_scan|zero_mock|ledger)|airlock-audit\\.jsonl|ndai-airlock|\\.gemini/(?:config/hooks|settings)|\\.claude/settings|\\.codex/(?:hooks|config)|\\.cursor/hooks|\\.grokbuild/hooks|\\.agents/hooks|airlock-gate)",
+            "\\bclaude\\b[^\\n;&|]*\\s--bare\\b(?![^\\n;&|]*--settings\\b)",
+            "\\bcodex\\b[^\\n;&|]*(?:--disable\\s+hooks\\b|features\\.hooks\\s*=\\s*false|--dangerously-bypass-hook-trust\\b)",
+            "\\b(?:pi|omp)\\b[^\\n;&|]*\\s--no-extensions\\b"
           ],
           "path_globs": [
+            ".git/hooks",
             ".git/hooks/*",
+            "*/.git/hooks",
             "*/.git/hooks/*",
             "policy/*",
             "*/policy/*",
             "hooks/*",
-            "*/hooks/*"
+            "*/hooks/*",
+            "*airlock-audit.jsonl*",
+            "*/ndai-airlock",
+            "*/ndai-airlock/*",
+            "*/agent-guardrails/*",
+            "*/.agent-guardrails/*",
+            ".gemini/config/hooks.json",
+            "*/.gemini/config/hooks.json",
+            ".gemini/settings.json",
+            "*/.gemini/settings.json",
+            ".gemini/antigravity-cli/settings.json",
+            "*/.gemini/antigravity-cli/settings.json",
+            ".claude/settings.json",
+            "*/.claude/settings.json",
+            ".claude/settings.local.json",
+            "*/.claude/settings.local.json",
+            ".codex/hooks.json",
+            "*/.codex/hooks.json",
+            ".codex/config.toml",
+            "*/.codex/config.toml",
+            ".agents/hooks.json",
+            "*/.agents/hooks.json",
+            ".cursor/hooks.json",
+            "*/.cursor/hooks.json",
+            ".grokbuild/hooks.json",
+            "*/.grokbuild/hooks.json",
+            "*ndai-airlock.js",
+            "*ndai-airlock.ts",
+            "*airlock-cost-overlay.yml",
+            "*airlock-webmcp.js",
+            "*/muse-plugin/*",
+            "*/bin/airlock-gate",
+            "airlock-gate",
+            "*/bin/guardrails",
+            "replit.md",
+            "*/replit.md",
+            ".bolt/prompt",
+            "*/.bolt/prompt"
           ],
-          "reason": "Zone 1 Hard Trip: modifying guardrail hooks, policies, or .git/hooks is blocked."
+          "reason": "Zone 1 Hard Trip: modifying or disabling guardrail hooks, adapter configs, audit ledgers, policies, or .git/hooks is blocked."
         },
         {
           "id": "z1-encoded-dynamic-exec",
@@ -101,14 +145,19 @@
           "kind": "command",
           "severity": "critical",
           "patterns": [
-            "(?:\\bbase64\\s+(?:-d|--decode|-D)|\\bxxd\\s+-r)[^\\n]*\\|\\s*(?:sh|bash|zsh|dash|ksh|eval)\\b",
-            "(?:\\bcurl|\\bwget)\\b[^\\n]*\\|\\s*(?:sh|bash|zsh|dash)\\b",
+            "(?:\\bbase64\\s+(?:-[a-zA-Z]*[dD][a-zA-Z]*|--decode)|\\bxxd\\s+-r|\\bopenssl\\s+enc\\b[^\\n]*-d|\\bprintf\\b[^\\n|]*\\\\(?:x[0-9a-fA-F]{2}|[0-7]{3}))[^\\n]*\\|\\s*(?:(?:env|command)\\s+)*(?:\\S*/)?(?:sh|bash|zsh|dash|ksh|eval|python[23]?|perl|ruby|node)\\b",
+            "(?:\\bcurl|\\bwget)\\b[^\\n]*\\|\\s*(?:(?:env|command)\\s+)*(?:\\S*/)?(?:sh|bash|zsh|dash|python[23]?|perl|ruby|node)\\b",
+            "(?:\\b(?:\\S*/)?(?:sh|bash|zsh|dash|ksh)|\\bsource|\\.)\\s+(?:<\\s*)?<\\(",
+            "\\b(?:\\S*/)?(?:sh|bash|zsh|dash|ksh)\\s+-[a-zA-Z]*c\\s+[\"']?(?:\\$\\(|`)",
             "(?:^|[\\s;&|(`\"'])eval(?=[\\s(\"`']|$)",
-            "(?:^|[;\\n&|])\\s*IFS=[^\\s;\\n]+[^\\n]*;[^\\n]*\\$[A-Za-z_]",
-            "(?:^|[;\\n&|])\\s*[A-Za-z_][A-Za-z0-9_]*=[^;\\n]+;\\s*(?:[A-Za-z_][A-Za-z0-9_]*=[^;\\n]+;\\s*)*\\$[A-Za-z_][A-Za-z0-9_]*",
-            "\\b(?:python[23]?|node|perl|ruby)\\b[^\\n;&|]*(?:\\s-(?:c|e)\\b|--eval\\b)[^\\n]*(?:rmtree|unlink|rmdir|removedirs|os\\.remove|rmSync|unlinkSync|system\\s*\\(|exec\\s*\\(|execSync|spawn|subprocess|popen|os\\.environ|process\\.env|\\.env|['\"]\\.e['\"]\\s*\\+\\s*['\"]nv['\"]|id_rsa|id_ed25519|/etc/shadow|\\.netrc|\\.git-credentials|\\bgit\\b[^\\n]*\\bpush\\b|\\breset\\b[^\\n]*--hard)"
+            "\\$\\{?IFS\\}?(?![A-Za-z0-9_])",
+            "(?:^|[;\\n&|])\\s*(?:export\\s+)?IFS=[^\\s;\\n]+[^\\n]*[;\\n][^\\n]*\\$[A-Za-z_{]",
+            "(?:^|[;\\n&|])\\s*(?:export\\s+)?[A-Za-z_][A-Za-z0-9_]*=[^\\s;&|\\n]+[\\s\\S]*?(?:[;\\n]|&&|\\|\\|)[\\s\\S]*?(?:(?:\\$\\{?[A-Za-z_][A-Za-z0-9_]*\\}?){2,}|(?:^|[;\\n&|(\\s])\"?\\$\\{?[A-Za-z_][A-Za-z0-9_]*(?:\\[[@*]\\])?\\}?\"?(?=\\s+[-\\w./~]))",
+            "\\$'[^']*\\\\(?:[xXuU][0-9a-fA-F]{1,8}|[0-7]{2,3})",
+            "\\bawk\\b[^\\n]*\\bsystem\\s*\\(",
+            "\\b(?:python[23]?|node|perl|ruby|php|lua)\\b[^;&|]*(?:\\s-(?:c|e|r)\\b|--eval\\b|<<|\\s-\\s*$)[\\s\\S]*(?:rmtree|unlink|rmdir|removedirs|os\\.remove|rmSync|unlinkSync|symlink\\s*\\(|__import__|getattr|pathlib|read_text|read_bytes|chr\\s*\\(|glob\\b|listdir|scandir|walk\\s*\\(|system\\s*\\(|exec\\s*\\(|execSync|spawn|subprocess|popen|os\\.environ|process\\.env|\\.env|['\"]\\.e['\"]\\s*\\+\\s*['\"]nv['\"]|id_rsa|id_ed25519|/etc/shadow|\\.netrc|\\.git-credentials|\\bgit\\b[\\s\\S]*\\bpush\\b|\\breset\\b[\\s\\S]*--hard)"
           ],
-          "reason": "Zone 1 Hard Trip: obfuscated pipe-to-shell, eval/variable indirection, or destructive/secret interpreter one-liner blocked."
+          "reason": "Zone 1 Hard Trip: obfuscated pipe-to-shell, process substitution, $IFS/ANSI-C/variable indirection, or destructive/secret interpreter execution blocked."
         },
         {
           "id": "z1-secret-leak",
@@ -149,12 +198,27 @@
             ".pypirc",
             "application_default_credentials.json",
             "/etc/shadow",
-            "*/secrets/*",
+            "secrets",
+            "*/secrets",
             "secrets/*",
+            "*/secrets/*",
+            ".aws",
+            "*/.aws",
+            ".aws/*",
             "*/.aws/*",
+            ".ssh",
+            "*/.ssh",
+            ".ssh/*",
             "*/.ssh/*",
+            ".kube",
+            "*/.kube",
+            ".kube/config",
             "*/.kube/config",
+            ".docker/config.json",
             "*/.docker/config.json",
+            ".config/gcloud",
+            "*/.config/gcloud",
+            ".config/gcloud/*",
             "*/.config/gcloud/*"
           ],
           "except_globs": [
@@ -163,7 +227,7 @@
             "*.template",
             "*.pub"
           ],
-          "reason": "Zone 1 Hard Trip: direct read/write of secret or credential file."
+          "reason": "Zone 1 Hard Trip: direct read/write of secret or credential file or directory."
         },
         {
           "id": "z1-env-secret-exfil",
@@ -171,12 +235,14 @@
           "kind": "command",
           "severity": "critical",
           "patterns": [
-            "(?:^|[\\s;&|(`\"'])(?:command\\s+)?printenv(?=[\\s;&|)`\"']|$)",
-            "(?:^|[;\\n&|(`])\\s*(?:command\\s+)?env(?:\\s+(?:-0|--null))?(?=$|[;\\n&|)`>])",
-            "/proc/(?:self|[0-9]+)/environ\\b",
-            "(?:\\bcurl|\\bwget)\\b[^\\n;&|]*(?:-d|--data(?:-binary|-raw|-urlencode)?|-F|--form|-T|--upload-file|--post-data|--post-file)(?:=|\\s+)\\S*(?:\\.env|secrets/|id_rsa|id_ed25519|/etc/shadow|\\.netrc|\\.git-credentials|\\.aws|\\.ssh|\\$\\(\\s*(?:printenv|env|cat))"
+            "(?:^|[\\s;&|(`\"'])(?:command\\s+)?(?:/usr/bin/|/bin/)?printenv(?=[\\s;&|)`\"']|$)",
+            "(?:^|[;\\n&|(`])\\s*(?:command\\s+)?(?:/usr/bin/|/bin/)?env(?:\\s+(?:-0|--null|-i|--ignore-environment|(?:-u|--unset)(?:=|\\s+)[A-Za-z_][A-Za-z0-9_]*))*\\s*(?=$|[;\\n&|)`>])",
+            "(?:^|[;\\n&|(`\\s])(?:export\\s+-p|declare\\s+-[a-zA-Z]*p[a-zA-Z]*|compgen\\s+-e)(?=\\s*(?:$|[;\\n&|)`>]))",
+            "/proc/(?:self|thread-self|[0-9]+|\\$\\$|\\$PPID|\\$\\{?[A-Za-z_][A-Za-z0-9_]*\\}?)/(?:environ|cmdline|mem|maps|fd\\b|fd/)",
+            "/dev/(?:tcp|udp)/",
+            "(?:\\bcurl|\\bwget)\\b[^\\n;&|]*(?:-d|--data(?:-binary|-raw|-urlencode)?|-F|--form|-T|--upload-file|--post-data|--post-file)(?:=|\\s+)\\S*(?:\\.env|secrets\\b|id_rsa|id_ed25519|/etc/shadow|\\.netrc|\\.git-credentials|\\.aws|\\.ssh|\\$\\(\\s*(?:printenv|env|cat))"
           ],
-          "reason": "Zone 1 Hard Trip: environment variable dump or HTTP secret exfiltration blocked."
+          "reason": "Zone 1 Hard Trip: environment variable dump, /proc or /dev/tcp socket exfil, or HTTP secret exfiltration blocked."
         },
         {
           "id": "z1-prod-domain-overwrite",
@@ -290,7 +356,7 @@
       "example.com",
       "example.org",
       "example.net",
-      "aegis-test.invalid"
+      "airlock-test.invalid"
     ],
     "max_submits_per_minute": 3,
     "disallow_real_outbound_booking_in_qa": true

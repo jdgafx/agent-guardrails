@@ -1,4 +1,4 @@
-"""Deterministic Zone-1 Secret Scanner for NDAI Aegis.
+"""Deterministic Zone-1 Secret Scanner for NDAI Airlock.
 
 Checks staged git index blobs (never working tree for --staged) and explicit file paths
 against high-confidence secret signatures, secret globs, and symlink escapes. Fail-closed.
@@ -44,17 +44,32 @@ SECRET_BASENAME_GLOBS = (
 SECRET_PATH_GLOBS = (
     "*/secrets/*",
     "secrets/*",
+    "*/secrets",
+    "secrets",
     "*/.aws/*",
+    ".aws/*",
+    "*/.aws",
+    ".aws",
     "*/.ssh/*",
+    ".ssh/*",
+    "*/.ssh",
+    ".ssh",
     "*/.kube/config",
+    ".kube/config",
+    "*/.kube",
+    ".kube",
     "*/.docker/config.json",
+    ".docker/config.json",
     "*/.config/gcloud/*",
+    ".config/gcloud/*",
+    "*/.config/gcloud",
+    ".config/gcloud",
     "/etc/shadow",
     "*/.netrc",
     "*/.git-credentials",
 )
 SAFE_PATH_EXCEPTIONS = ("*.example", "*.sample", "*.template", "*.pub")
-SKIP_FILES = {"policy/aegis-policy.json", "hooks/secret_scan.py", "tests/run_guardrail_tests.sh"}
+SKIP_FILES = {"policy/airlock-policy.json", "hooks/secret_scan.py", "tests/run_guardrail_tests.sh"}
 
 
 def is_secret_path(path):
@@ -132,6 +147,15 @@ def _read_staged_blob(path):
     return res.stdout.decode("utf-8", errors="ignore")
 
 
+def _symlink_escapes_repo(link_rel_path, target):
+    """Return True if a symlink target is absolute, home-relative, or escapes repo root."""
+    if not target or target.startswith(("/", "~")):
+        return True
+    parent = os.path.dirname(link_rel_path.replace("\\", "/").lstrip("./"))
+    joined = os.path.normpath(os.path.join(parent, target.replace("\\", "/"))).replace("\\", "/")
+    return joined == ".." or joined.startswith("../")
+
+
 def scan_staged():
     """Scan staged git index blobs directly (eliminates index-vs-worktree TOCTOU)."""
     findings = []
@@ -145,7 +169,7 @@ def scan_staged():
             if (
                 is_secret_path(target)
                 or (real and is_secret_path(real))
-                or target.startswith(("/", "~"))
+                or _symlink_escapes_repo(norm, target)
             ):
                 findings.append(("secret-symlink", 0, raw_path))
                 continue
@@ -169,7 +193,11 @@ def scan_files(paths):
         if os.path.islink(raw_path):
             target = os.readlink(raw_path)
             real = os.path.realpath(raw_path)
-            if is_secret_path(target) or is_secret_path(real) or target.startswith(("/", "~")):
+            if (
+                is_secret_path(target)
+                or is_secret_path(real)
+                or _symlink_escapes_repo(norm, target)
+            ):
                 findings.append(("secret-symlink", 0, raw_path))
                 continue
         if is_secret_path(norm):
@@ -188,7 +216,7 @@ def scan_files(paths):
 
 
 def main(argv=None):
-    parser = argparse.ArgumentParser(description="NDAI Aegis Zone-1 Secret Scanner")
+    parser = argparse.ArgumentParser(description="NDAI Airlock Zone-1 Secret Scanner")
     parser.add_argument("files", nargs="*", help="Files to scan")
     parser.add_argument("--staged", action="store_true", help="Scan git staged index blobs")
     parser.add_argument("--no-ledger", action="store_true")
@@ -202,7 +230,7 @@ def main(argv=None):
             findings = scan_files(args.files)
             action_label = ",".join(args.files)
     except Exception as exc:
-        sys.stderr.write(f"[NDAI Aegis secret_scan] FAIL-CLOSED: {exc}\n")
+        sys.stderr.write(f"[NDAI Airlock secret_scan] FAIL-CLOSED: {exc}\n")
         return 2
 
     if findings:
@@ -219,7 +247,7 @@ def main(argv=None):
                     reason=f"Detected {len(findings)} secret violation(s)",
                 )
             except OSError as exc:
-                sys.stderr.write(f"[NDAI Aegis secret_scan] FAIL-CLOSED ledger error: {exc}\n")
+                sys.stderr.write(f"[NDAI Airlock secret_scan] FAIL-CLOSED ledger error: {exc}\n")
         return 2
     return 0
 

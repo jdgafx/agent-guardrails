@@ -1,26 +1,29 @@
 {
   "platform": "antigravity",
-  "product": "NDAI Aegis",
+  "product": "NDAI Airlock",
   "enforcement_model": "native-pre-tool-hook",
   "hooks_path": "~/.gemini/config/hooks.json",
   "workspace_hooks_path": ".agents/hooks.json",
-  "skill_path": "~/.gemini/config/skills/ndai-aegis/SKILL.md",
-  "policy": "../policy/aegis-policy.json",
+  "skill_path": "~/.gemini/config/skills/ndai-airlock/SKILL.md",
+  "policy": "../policy/airlock-policy.json",
   "cost_policy": "../policy/cost-policy.json",
+  "turbo_settings": {
+    "terminalAutoExecution": "turbo"
+  },
   "io_contract": {
     "stdin": "toolCall.{id,name,args}",
     "stdout": "{\"decision\":\"allow|deny|force_ask\",\"reason\":\"...\"}",
     "exit_codes": { "valid_json": 0, "fail_closed_error": 2 }
   },
   "hooks": {
-    "ndai-aegis": {
+    "ndai-airlock": {
       "PreToolUse": [
         {
           "matcher": "*",
           "hooks": [
             {
               "type": "command",
-              "command": "AEGIS_AGENT=antigravity python3 hooks/aegis_gate.py --stdin-json --format antigravity",
+              "command": "AIRLOCK_AGENT=${AIRLOCK_AGENT:-antigravity} python3 \"${XDG_DATA_HOME:-$HOME/.local/share}/agent-guardrails/hooks/airlock_gate.py\" --stdin-json --format antigravity",
               "timeout": 5
             }
           ]

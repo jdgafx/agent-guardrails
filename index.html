@@ -70,6 +70,7 @@
       z-index: 40;
       background: var(--bg-glass);
       backdrop-filter: blur(12px);
+      border-top: 2px solid #ff5a1f;
       border-bottom: 1px solid var(--border-subtle);
       padding: 12px 24px;
       display: flex;
@@ -655,10 +656,19 @@
   <!-- Top Telemetry Bar -->
   <header class="topbar">
     <div class="brand">
-      <div class="brand-icon">AG</div>
+      <div class="brand-icon" aria-hidden="true" style="padding:0;background:transparent;border:0;box-shadow:none;">
+        <svg viewBox="0 0 32 32" width="34" height="34" fill="none">
+          <rect width="32" height="32" rx="6" fill="#07090E"/>
+          <polygon points="10.5,2.5 21.5,2.5 29.5,10.5 29.5,21.5 21.5,29.5 10.5,29.5 2.5,21.5 2.5,10.5" stroke="#334155" stroke-width="1.5" fill="#0D1119"/>
+          <path d="M13 8.5H9.5V23.5H13" stroke="#E2E8F0" stroke-width="2" stroke-linecap="square"/>
+          <path d="M19 8.5H22.5V23.5H19" stroke="#E2E8F0" stroke-width="2" stroke-linecap="square"/>
+          <line x1="5.5" y1="16" x2="26.5" y2="16" stroke="#FF5A1F" stroke-width="2"/>
+          <rect x="13.75" y="13.75" width="4.5" height="4.5" fill="#FF5A1F" stroke="#07090E" stroke-width="1"/>
+        </svg>
+      </div>
       <div>
         <h1 class="brand-title">
-          agent-guardrails
+          NDAI Airlock · agent-guardrails
           <span class="badge info">SOC / NHI VIEW</span>
         </h1>
         <div class="brand-sub" id="plugin-detail">Connecting to local guardrails telemetry...</div>

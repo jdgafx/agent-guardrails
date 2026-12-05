@@ -1,18 +1,18 @@
 {
   "platform": "codex",
-  "product": "NDAI Aegis",
+  "product": "NDAI Airlock",
   "enforcement_model": "native-pre-tool-hook",
   "hooks_path": "~/.codex/hooks.json",
   "config_toml_path": "~/.codex/config.toml",
   "required_toml": "[features]\nhooks = true",
-  "turbo_flags": ["codex", "-a", "never", "-s", "workspace-write"],
+  "turbo_flags": ["codex", "-a", "never", "-s", "workspace-write", "--worktree"],
   "hooks": {
     "PreToolUse": [
       {
         "hooks": [
           {
             "type": "command",
-            "command": "AEGIS_AGENT=codex python3 hooks/aegis_gate.py --stdin-json --format codex",
+            "command": "AIRLOCK_AGENT=codex python3 \"${XDG_DATA_HOME:-$HOME/.local/share}/agent-guardrails/hooks/airlock_gate.py\" --stdin-json --format codex",
             "timeout": 5
           }
         ]

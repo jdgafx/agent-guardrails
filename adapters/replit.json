@@ -1,8 +1,8 @@
 {
   "platform": "replit",
-  "product": "NDAI Aegis",
+  "product": "NDAI Airlock",
   "enforcement_model": "repo-instruction-and-git-pre-commit",
-  "repo_files": ["replit.md", ".agents/skills/ndai-aegis/SKILL.md", ".git/hooks/pre-commit"],
+  "repo_files": ["replit.md", ".agents/skills/ndai-airlock/SKILL.md", ".git/hooks/pre-commit"],
   "agent_instructions": "replit.md",
   "pre_commit_gate": "hooks/pre_commit.sh",
   "zone_2_deploy_require_confirm": true,

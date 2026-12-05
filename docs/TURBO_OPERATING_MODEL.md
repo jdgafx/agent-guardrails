@@ -1,8 +1,8 @@
-# NDAI Aegis — Turbo Operating Model (30–50 Agent Fleets)
+# NDAI Airlock — Turbo Operating Model (30–50 Agent Fleets)
 
-**NDAI Aegis** solves the core paradox of autonomous engineering fleets: **how to run 30–50 coding agents at full Turbo speed without sacrificing deterministic security or burning human attention on trivial approvals.**
+**NDAI Airlock** solves the core paradox of autonomous engineering fleets: **how to run 30–50 coding agents at full Turbo speed without sacrificing deterministic security or burning human attention on trivial approvals.**
 
-Traditional guardrails treat every action symmetrically (prompting humans on `rm`, `git commit`, and `git push` alike) or rely on slow LLM-as-a-judge checks (`500–2000ms` per call). NDAI Aegis replaces symmetric friction with **3-Zone Asymmetric Blast-Radius Gating**.
+Traditional guardrails treat every action symmetrically (prompting humans on `rm`, `git commit`, and `git push` alike) or rely on slow LLM-as-a-judge checks (`500–2000ms` per call). NDAI Airlock replaces symmetric friction with **3-Zone Asymmetric Blast-Radius Gating**.
 
 ---
 
@@ -30,7 +30,7 @@ To scale to 30–50 concurrent agents cleanly:
    - Merges into local `main` happen only after `hooks/pre_commit.sh` (`secret_scan.py` + `zero_mock_gate.py`) and local tests pass.
 3. **Fail-Closed Verification:**
    - No `PASS`-on-error catch blocks, no `|| true`, no `return true // TODO` stubs.
-   - Every evaluation emits an immutable record to `aegis-audit.jsonl` (`timestamp`, `agent`, `repo`, `zone`, `rule_id`, `action_hash`, `decision`).
+   - Every evaluation emits an immutable record to `airlock-audit.jsonl` (`timestamp`, `agent`, `repo`, `zone`, `rule_id`, `action_hash`, `decision`).
 
 ---
 

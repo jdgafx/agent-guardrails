@@ -1,5 +1,5 @@
 {
-  "product": "NDAI Aegis",
+  "product": "NDAI Airlock",
   "version": "1.1.0",
   "description": "Declarative multi-model cost-tiering & concurrency routing policy for 30-50 agent autonomous fleets.",
   "fleet_bounds": {

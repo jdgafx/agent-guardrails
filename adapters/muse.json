@@ -1,0 +1,24 @@
+{
+  "platform": "muse",
+  "aliases": ["muse-code"],
+  "product": "NDAI Airlock",
+  "enforcement_model": "native-plugin-pre-tool-hook",
+  "plugin_bundle_path": "~/.local/share/ndai-airlock/muse-plugin",
+  "skill_path": "~/.config/muse/skills/ndai-airlock/SKILL.md",
+  "turbo_flags": ["muse", "--approval-mode", "never", "-w", "create"],
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "*",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "AIRLOCK_AGENT=muse python3 \"${XDG_DATA_HOME:-$HOME/.local/share}/agent-guardrails/hooks/airlock_gate.py\" --stdin-json --format claude",
+            "timeout": 5
+          }
+        ]
+      }
+    ]
+  },
+  "notes": "Muse Code 1.4+ validates plugin bundles strictly (omitting foreign onFailure fields) and keeps OS sandboxing active under --approval-mode never -w create."
+}

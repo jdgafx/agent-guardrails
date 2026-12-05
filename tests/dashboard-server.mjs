@@ -86,8 +86,23 @@ export function startServer(data, { port = 0, env = {} } = {}) {
 export const stop = (srv) => new Promise((r) => { if (srv.proc.exitCode !== null) return r(); srv.proc.removeAllListeners("exit"); srv.proc.on("exit", () => r()); srv.proc.kill("SIGINT"); });
 
 // ---- the browser
-const launchOpts = { args: ["--no-sandbox"] };
-if (process.env.CHROMIUM_PATH) launchOpts.executablePath = process.env.CHROMIUM_PATH;
+function findChromeExecutable() {
+  const candidates = [
+    process.env.CHROMIUM_PATH,
+    process.env.CHROME_PATH,
+    "/usr/bin/google-chrome",
+    "/usr/bin/chromium-browser",
+    "/usr/bin/chromium",
+  ].filter(Boolean);
+  return candidates.find((p) => fs.existsSync(p));
+}
+const launchOpts = { args: ["--no-sandbox", "--headless=new"] };
+if (process.env.CHROMIUM_PATH) {
+  launchOpts.executablePath = process.env.CHROMIUM_PATH;
+} else if (!fs.existsSync(chromium.executablePath())) {
+  const fallback = findChromeExecutable();
+  if (fallback) launchOpts.executablePath = fallback;
+}
 export const browser = await chromium.launch(launchOpts);
 export async function open(url, { width = 1440, height = 900, colorScheme = "dark", touch = false } = {}) {
   const ctx = await browser.newContext({ viewport: { width, height }, colorScheme, hasTouch: touch, isMobile: touch });

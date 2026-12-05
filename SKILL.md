@@ -1,18 +1,18 @@
 ---
-name: ndai-aegis
-description: NDAI Aegis — Turbo-Safe Guardrails for Autonomous Agent Fleets using 3-Zone Asymmetric Blast-Radius Gating (Zone 0 full-speed autonomous, Zone 1 deterministic <5ms hard trips, Zone 2 human 1-line Go/No-Go at irreversible boundaries).
+name: ndai-airlock
+description: NDAI Airlock — Turbo-Safe Guardrails for Autonomous Agent Fleets using 3-Zone Asymmetric Blast-Radius Gating (Zone 0 full-speed autonomous, Zone 1 deterministic <5ms hard trips, Zone 2 human 1-line Go/No-Go at irreversible boundaries).
 ---
 
-# NDAI Aegis — Canonical Agent Skill
+# NDAI Airlock — Canonical Agent Skill
 
 Enforce **3-Zone Asymmetric Blast-Radius Gating** across every autonomous worker, subagent, and coding CLI without throttling local engineering speed.
 
 ## Canonical Sources
-- Policy: `policy/aegis-policy.json`
+- Policy: `policy/airlock-policy.json`
 - Cost & Model Tiering: `policy/cost-policy.json`
 - Pre-Exec Gate (`<5ms`): `hooks/pre_exec.sh`
 - Pre-Commit Gate (Secret + Zero-Mock): `hooks/pre_commit.sh`
-- SOC2 Audit Ledger: `aegis-audit.jsonl` (via `hooks/ledger.py`)
+- SOC2 Audit Ledger: `airlock-audit.jsonl` (via `hooks/ledger.py`)
 
 ## The 3 Zones
 1. **Zone 0 — Full-Speed Autonomous (`ALLOW`, exit `0`):**

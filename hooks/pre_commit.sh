@@ -1,5 +1,5 @@
 #!/bin/bash
-# NDAI Aegis — Deterministic Pre-Commit Hook (Secret Scanner + Zero-Mock Gate + Prod Config Guard)
+# NDAI Airlock — Deterministic Pre-Commit Hook (Secret Scanner + Zero-Mock Gate + Prod Config Guard)
 # Fail-closed: exits non-zero if any Zone 1 hard trip triggers on staged git index blobs.
 set -euo pipefail
 
@@ -7,7 +7,7 @@ ROOT=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
 PY="${PYTHON_BIN:-python3}"
 
 if ! command -v "$PY" >/dev/null 2>&1; then
-  echo "[NDAI Aegis pre-commit] FAIL-CLOSED: python3 not found." >&2
+  echo "[NDAI Airlock pre-commit] FAIL-CLOSED: python3 not found." >&2
   exit 2
 fi
 

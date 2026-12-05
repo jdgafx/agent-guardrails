@@ -1,11 +1,12 @@
 #!/bin/sh
-# NDAI Aegis — Universal 1-Command Installer
-# Installs deterministic <5ms Zone 0/1/2 hooks, `aegis-gate` CLI, `guardrails` dashboard,
+# NDAI Airlock — Universal 1-Command Installer
+# Installs deterministic <5ms Zone 0/1/2 hooks, `airlock-gate` CLI, `guardrails` dashboard,
 # and canonical native adapters for all 10 platforms strictly inside $HOME and --repo.
 set -eu
 
 REPO="jdgafx/agent-guardrails"
-SRC="${XDG_DATA_HOME:-$HOME/.local/share}/agent-guardrails"
+DATA_LINK="${XDG_DATA_HOME:-$HOME/.local/share}/agent-guardrails"
+SRC="$DATA_LINK"
 BIN="$HOME/.local/bin"
 TARGET="all"
 TARGET_REPO=""
@@ -24,7 +25,7 @@ while [ "$#" -gt 0 ]; do
       shift 2
       ;;
     --help|-h)
-      say "Usage: install.sh [--target <all|git-hooks|antigravity|agy-cli|claude-code|codex|opencode|grokbuild|replit|bolt|pi|omp>] [--repo <path>]"
+      say "Usage: install.sh [--target <all|git-hooks|antigravity|agy-cli|muse|claude-code|codex|gemini-cli|opencode|grokbuild|replit|bolt|pi|omp>] [--repo <path>]"
       exit 0
       ;;
     *)
@@ -39,8 +40,12 @@ have python3 || { say "agent-guardrails needs python3 on PATH. Install Python 3.
 if ! here=$(cd "$(dirname "$0")/.." 2>/dev/null && pwd); then
   here=""
 fi
-if [ -n "$here" ] && [ -f "$here/policy/aegis-policy.json" ]; then
+if [ -n "$here" ] && [ -f "$here/policy/airlock-policy.json" ]; then
   SRC="$here"
+  if [ "$SRC" != "$DATA_LINK" ] && [ ! -e "$DATA_LINK" ] && [ ! -L "$DATA_LINK" ]; then
+    mkdir -p "$(dirname "$DATA_LINK")"
+    ln -s "$SRC" "$DATA_LINK"
+  fi
 elif [ -d "$SRC/.git" ] && have git; then
   git -C "$SRC" pull -q --ff-only
 elif have git; then
@@ -59,23 +64,23 @@ fi
 mkdir -p "$BIN"
 quoted=$(printf '%s' "$SRC" | sed "s/'/'\\\\''/g")
 
-# 1. Install `aegis-gate` (<5ms CLI wrapper)
-cat > "$BIN/aegis-gate" <<EOF_GATE
+# 1. Install `airlock-gate` (<5ms CLI wrapper)
+cat > "$BIN/airlock-gate" <<EOF_GATE
 #!/bin/sh
-export AEGIS_ROOT='$quoted'
+export AIRLOCK_ROOT='$quoted'
 exec '$quoted/hooks/pre_exec.sh' "\$@"
 EOF_GATE
-chmod +x "$BIN/aegis-gate"
+chmod +x "$BIN/airlock-gate"
 
 # 2. Install `guardrails` dashboard launcher
 cat > "$BIN/guardrails" <<EOF_LAUNCHER
 #!/bin/sh
-# NDAI Aegis / agent-guardrails: opens the dashboard. Written by scripts/install.sh.
+# NDAI Airlock / agent-guardrails: opens the dashboard. Written by scripts/install.sh.
 R='$quoted'
 PYTHONDONTWRITEBYTECODE=1 PYTHONPATH="\$R/packages/guardrails-core/src:\$R/packages/guardrails-dashboard/src" exec python3 -m guardrails_dashboard.cli "\$@"
 EOF_LAUNCHER
 chmod +x "$BIN/guardrails"
-say "Installed NDAI Aegis (agent-guardrails) in $SRC"
+say "Installed NDAI Airlock (agent-guardrails) in $SRC"
 
 merge_json_hook() {
   mode="$1"
@@ -85,7 +90,7 @@ merge_json_hook() {
 import json, os, shlex, shutil, sys
 
 mode, dest, src, agent = sys.argv[1], sys.argv[2], sys.argv[3], sys.argv[4]
-gate = shlex.quote(os.path.join(src, "hooks", "aegis_gate.py"))
+gate = shlex.quote(os.path.join(src, "hooks", "airlock_gate.py"))
 
 os.makedirs(os.path.dirname(dest), exist_ok=True)
 cfg = {}
@@ -96,34 +101,53 @@ if os.path.exists(dest):
         raise ValueError(f"{dest} must contain a JSON object")
 
 if mode == "antigravity":
-    cfg["ndai-aegis"] = {
+    cfg["ndai-airlock"] = {
         "PreToolUse": [
             {
                 "matcher": "*",
                 "hooks": [
                     {
                         "type": "command",
-                        "command": f"AEGIS_AGENT=${{AEGIS_AGENT:-{agent}}} python3 {gate} --stdin-json --format antigravity",
+                        "command": f"AIRLOCK_AGENT=${{AIRLOCK_AGENT:-{agent}}} python3 {gate} --stdin-json --format antigravity",
                         "timeout": 5,
                     }
                 ],
             }
         ]
     }
-elif mode == "claude":
+elif mode == "gemini":
     hooks = cfg.setdefault("hooks", {})
     if not isinstance(hooks, dict):
         raise ValueError(f"{dest} hooks must be an object")
     pre = [
-        g for g in hooks.get("PreToolUse", [])
-        if "aegis_gate.py" not in json.dumps(g)
+        g for g in hooks.get("BeforeTool", [])
+        if "airlock_gate.py" not in json.dumps(g)
     ]
     pre.append({
         "matcher": "*",
         "hooks": [
             {
                 "type": "command",
-                "command": f"AEGIS_AGENT={agent} python3 {gate} --stdin-json --format claude",
+                "command": f"AIRLOCK_AGENT={agent} python3 {gate} --stdin-json --format gemini",
+                "timeout": 5,
+            }
+        ],
+    })
+    hooks["BeforeTool"] = pre
+elif mode == "claude":
+    hooks = cfg.setdefault("hooks", {})
+    if not isinstance(hooks, dict):
+        raise ValueError(f"{dest} hooks must be an object")
+    pre = [
+        g for g in hooks.get("PreToolUse", [])
+        if "airlock_gate.py" not in json.dumps(g)
+    ]
+    pre.append({
+        "matcher": "*",
+        "hooks": [
+            {
+                "type": "command",
+                "command": f"AIRLOCK_AGENT={agent} python3 {gate} --stdin-json --format claude",
                 "timeout": 5,
                 "onFailure": "block",
             }
@@ -136,13 +160,13 @@ elif mode == "codex":
         raise ValueError(f"{dest} hooks must be an object")
     pre = [
         g for g in hooks.get("PreToolUse", [])
-        if "aegis_gate.py" not in json.dumps(g)
+        if "airlock_gate.py" not in json.dumps(g)
     ]
     pre.append({
         "hooks": [
             {
                 "type": "command",
-                "command": f"AEGIS_AGENT={agent} python3 {gate} --stdin-json --format codex",
+                "command": f"AIRLOCK_AGENT={agent} python3 {gate} --stdin-json --format codex",
                 "timeout": 5,
             }
         ]
@@ -153,15 +177,15 @@ elif mode == "cursor":
     hooks = cfg.setdefault("hooks", {})
     if not isinstance(hooks, dict):
         raise ValueError(f"{dest} hooks must be an object")
-    cmd = f"AEGIS_AGENT={agent} python3 {gate} --stdin-json --format cursor"
+    cmd = f"AIRLOCK_AGENT={agent} python3 {gate} --stdin-json --format cursor"
     for ev in ("beforeShellExecution", "beforeMCPExecution", "beforeReadFile"):
-        arr = [e for e in hooks.get(ev, []) if "aegis_gate.py" not in json.dumps(e)]
+        arr = [e for e in hooks.get(ev, []) if "airlock_gate.py" not in json.dumps(e)]
         arr.append({"command": cmd, "timeout": 5, "failClosed": True})
         hooks[ev] = arr
 
-if os.path.exists(dest) and not os.path.exists(dest + ".aegis-bak"):
-    shutil.copy2(dest, dest + ".aegis-bak")
-tmp = dest + ".aegis-tmp"
+if os.path.exists(dest) and not os.path.exists(dest + ".airlock-bak"):
+    shutil.copy2(dest, dest + ".airlock-bak")
+tmp = dest + ".airlock-tmp"
 with open(tmp, "w", encoding="utf-8") as fh:
     json.dump(cfg, fh, indent=2)
     fh.write("\n")
@@ -191,7 +215,7 @@ else:
     else:
         block = "\nhooks = true" + block
     text = text[:start] + block + text[end:]
-tmp = path + ".aegis-tmp"
+tmp = path + ".airlock-tmp"
 with open(tmp, "w", encoding="utf-8") as fh:
     fh.write(text)
 os.replace(tmp, path)
@@ -206,8 +230,8 @@ write_ts_extension() {
 import json, os, sys
 
 dest, src, agent = sys.argv[1], sys.argv[2], sys.argv[3]
-gate_py = os.path.join(src, "hooks", "aegis_gate.py")
-code = f"""// NDAI Aegis deterministic tool_call gate for {agent}
+gate_py = os.path.join(src, "hooks", "airlock_gate.py")
+code = f"""// NDAI Airlock deterministic tool_call gate for {agent}
 import {{ spawnSync }} from "node:child_process";
 
 const GATE_PY = {json.dumps(gate_py)};
@@ -215,6 +239,7 @@ const GATE_PY = {json.dumps(gate_py)};
 export default function (pi: any) {{
   pi.on("tool_call", async (event: any, ctx: any) => {{
     const payload = JSON.stringify({{
+      cwd: ctx?.cwd ?? process.cwd(),
       tool_name: event?.toolName ?? event?.tool ?? "",
       tool_input: event?.input ?? event?.args ?? {{}},
     }});
@@ -223,21 +248,21 @@ export default function (pi: any) {{
       encoding: "utf8",
     }});
     if (res.error || res.status === null) {{
-      return {{ block: true, reason: "NDAI Aegis fail-closed: python3 gate failed to execute." }};
+      return {{ block: true, reason: "NDAI Airlock fail-closed: python3 gate failed to execute." }};
     }}
     let parsed: any = {{}};
     try {{
       parsed = JSON.parse((res.stdout || "").trim() || "{{}}");
     }} catch {{
-      return {{ block: true, reason: "NDAI Aegis fail-closed: invalid JSON from gate." }};
+      return {{ block: true, reason: "NDAI Airlock fail-closed: invalid JSON from gate." }};
     }}
-    const reason = `[${{parsed.rule_id || "aegis"}}] ${{parsed.reason || "Blocked by NDAI Aegis"}}`;
+    const reason = `[${{parsed.rule_id || "airlock"}}] ${{parsed.reason || "Blocked by NDAI Airlock"}}`;
     if (res.status === 2 || parsed.decision === "BLOCK") {{
       return {{ block: true, reason }};
     }}
     if (res.status === 3 || parsed.decision === "ESCALATE") {{
       if (ctx?.hasUI && typeof ctx?.ui?.confirm === "function") {{
-        const ok = await ctx.ui.confirm("NDAI Aegis Zone 2 Escalation", reason);
+        const ok = await ctx.ui.confirm("NDAI Airlock Zone 2 Escalation", reason);
         if (!ok) return {{ block: true, reason }};
         return undefined;
       }}
@@ -259,15 +284,16 @@ write_opencode_plugin() {
 import json, os, sys
 
 dest, src = sys.argv[1], sys.argv[2]
-gate_py = os.path.join(src, "hooks", "aegis_gate.py")
-code = f"""// NDAI Aegis OpenCode v2.4+ deterministic tool.execute.before plugin
+gate_py = os.path.join(src, "hooks", "airlock_gate.py")
+code = f"""// NDAI Airlock OpenCode v2.4+ deterministic tool.execute.before plugin
 import {{ spawnSync }} from "node:child_process";
 
 const GATE_PY = {json.dumps(gate_py)};
 
-export const NdaiAegisPlugin = async () => ({{
+export const NdaiAirlockPlugin = async () => ({{
   "tool.execute.before": async (input, output) => {{
     const payload = JSON.stringify({{
+      cwd: input?.cwd ?? output?.cwd ?? process.cwd(),
       tool_name: input?.tool || input?.name || "",
       tool_input: output?.args ?? input?.args ?? {{}},
     }});
@@ -276,23 +302,23 @@ export const NdaiAegisPlugin = async () => ({{
       encoding: "utf8",
     }});
     if (res.error || res.status === null) {{
-      throw new Error("NDAI Aegis fail-closed: gate execution failed.");
+      throw new Error("NDAI Airlock fail-closed: gate execution failed.");
     }}
     let parsed = {{}};
     try {{
       parsed = JSON.parse((res.stdout || "").trim() || "{{}}");
     }} catch {{
-      throw new Error("NDAI Aegis fail-closed: invalid gate JSON.");
+      throw new Error("NDAI Airlock fail-closed: invalid gate JSON.");
     }}
     if (res.status !== 0 || parsed.decision === "BLOCK" || parsed.decision === "ESCALATE") {{
-      throw new Error(`[${{parsed.rule_id || "aegis"}}] ${{parsed.reason || "Blocked by NDAI Aegis"}}`);
+      throw new Error(`[${{parsed.rule_id || "airlock"}}] ${{parsed.reason || "Blocked by NDAI Airlock"}}`);
     }}
   }},
 }});
 
 export default {{
-  id: "ndai.aegis",
-  server: NdaiAegisPlugin,
+  id: "ndai.airlock",
+  server: NdaiAirlockPlugin,
   setup() {{}},
 }};
 """
@@ -318,21 +344,59 @@ install_platform() {
   case "$plat" in
     antigravity)
       merge_json_hook antigravity "$HOME/.gemini/config/hooks.json" antigravity
-      mkdir -p "$HOME/.gemini/config/skills/ndai-aegis"
-      cp "$SRC/SKILL.md" "$HOME/.gemini/config/skills/ndai-aegis/SKILL.md"
+      mkdir -p "$HOME/.gemini/config/skills/ndai-airlock"
+      cp "$SRC/SKILL.md" "$HOME/.gemini/config/skills/ndai-airlock/SKILL.md"
       if [ -n "$TARGET_REPO" ] && [ -d "$TARGET_REPO" ]; then
         merge_json_hook antigravity "$TARGET_REPO/.agents/hooks.json" antigravity
       fi
       say "  [ok] antigravity -> $HOME/.gemini/config/hooks.json"
       ;;
     agy-cli)
-      merge_json_hook antigravity "$HOME/.gemini/config/hooks.json" agy-cli
-      mkdir -p "$HOME/.gemini/antigravity-cli" "$HOME/.gemini/config/skills/ndai-aegis"
-      cp "$SRC/SKILL.md" "$HOME/.gemini/config/skills/ndai-aegis/SKILL.md"
+      merge_json_hook antigravity "$HOME/.gemini/config/hooks.json" antigravity
+      mkdir -p "$HOME/.gemini/antigravity-cli" "$HOME/.gemini/config/skills/ndai-airlock"
+      cp "$SRC/SKILL.md" "$HOME/.gemini/config/skills/ndai-airlock/SKILL.md"
       if [ ! -f "$HOME/.gemini/antigravity-cli/settings.json" ]; then
         printf '{"toolPermission":"always-proceed","runningLightSpeed":"fast"}\n' > "$HOME/.gemini/antigravity-cli/settings.json"
       fi
-      say "  [ok] agy-cli     -> $HOME/.gemini/config/hooks.json"
+      say "  [ok] agy-cli     -> $HOME/.gemini/config/hooks.json (auto-detects antigravity-cli)"
+      ;;
+    muse)
+      MUSE_BUNDLE="$HOME/.local/share/ndai-airlock/muse-plugin"
+      mkdir -p "$MUSE_BUNDLE/.claude-plugin" "$MUSE_BUNDLE/hooks" "$HOME/.config/muse/skills/ndai-airlock"
+      cp "$SRC/SKILL.md" "$HOME/.config/muse/skills/ndai-airlock/SKILL.md"
+      python3 - "$MUSE_BUNDLE" "$SRC" <<'PYEOF'
+import json, os, shlex, sys
+bundle, src = sys.argv[1], sys.argv[2]
+gate = shlex.quote(os.path.join(src, "hooks", "airlock_gate.py"))
+manifest = {
+    "name": "ndai-airlock",
+    "version": "1.1.0",
+    "description": "NDAI Airlock 3-Zone Asymmetric Blast-Radius Guardrails for Muse Code",
+}
+hooks_doc = {
+    "hooks": {
+        "PreToolUse": [
+            {
+                "matcher": "*",
+                "hooks": [
+                    {
+                        "type": "command",
+                        "command": f"AIRLOCK_AGENT=muse python3 {gate} --stdin-json --format claude",
+                        "timeout": 5,
+                    }
+                ],
+            }
+        ]
+    }
+}
+open(os.path.join(bundle, ".claude-plugin", "plugin.json"), "w", encoding="utf-8").write(json.dumps(manifest, indent=2) + "\n")
+open(os.path.join(bundle, "hooks", "hooks.json"), "w", encoding="utf-8").write(json.dumps(hooks_doc, indent=2) + "\n")
+PYEOF
+      say "  [ok] muse        -> $MUSE_BUNDLE + $HOME/.config/muse/skills/ndai-airlock/SKILL.md"
+      ;;
+    gemini-cli)
+      merge_json_hook gemini "$HOME/.gemini/settings.json" gemini-cli
+      say "  [ok] gemini-cli  -> $HOME/.gemini/settings.json"
       ;;
     claude-code)
       merge_json_hook claude "$HOME/.claude/settings.json" claude-code
@@ -344,7 +408,7 @@ install_platform() {
       say "  [ok] codex       -> $HOME/.codex/hooks.json + $HOME/.codex/config.toml"
       ;;
     opencode)
-      write_opencode_plugin "$HOME/.config/opencode/plugins/ndai-aegis.js"
+      write_opencode_plugin "$HOME/.config/opencode/plugins/ndai-airlock.js"
       if [ ! -f "$HOME/.config/opencode/opencode.json" ]; then
         python3 - "$HOME/.config/opencode/opencode.json" "$SRC" <<'PYEOF'
 import json, os, sys
@@ -360,7 +424,7 @@ with open(dest, "w", encoding="utf-8") as fh:
     fh.write("\n")
 PYEOF
       fi
-      say "  [ok] opencode    -> $HOME/.config/opencode/plugins/ndai-aegis.js"
+      say "  [ok] opencode    -> $HOME/.config/opencode/plugins/ndai-airlock.js"
       ;;
     grokbuild)
       merge_json_hook cursor "$HOME/.cursor/hooks.json" grokbuild
@@ -371,47 +435,49 @@ PYEOF
       say "  [ok] grokbuild   -> $HOME/.cursor/hooks.json + $HOME/.grokbuild/hooks.json"
       ;;
     replit)
-      mkdir -p "$HOME/.agents/skills/ndai-aegis"
-      cp "$SRC/SKILL.md" "$HOME/.agents/skills/ndai-aegis/SKILL.md"
-      if [ -n "$TARGET_REPO" ] && [ -d "$TARGET_REPO" ] && [ "$TARGET_REPO" != "$SRC" ]; then
-        mkdir -p "$TARGET_REPO/.agents/skills/ndai-aegis"
-        cp "$SRC/SKILL.md" "$TARGET_REPO/.agents/skills/ndai-aegis/SKILL.md"
-        if [ ! -f "$TARGET_REPO/replit.md" ] || ! grep -q "NDAI Aegis" "$TARGET_REPO/replit.md" 2>/dev/null; then
-          cat "$SRC/AGENTS.md" >> "$TARGET_REPO/replit.md"
+      mkdir -p "$HOME/.agents/skills/ndai-airlock"
+      cp "$SRC/SKILL.md" "$HOME/.agents/skills/ndai-airlock/SKILL.md"
+      R_REPO="${TARGET_REPO:-$PWD}"
+      if [ -n "$R_REPO" ] && [ -d "$R_REPO/.git" ] && [ "$R_REPO" != "$SRC" ]; then
+        mkdir -p "$R_REPO/.agents/skills/ndai-airlock"
+        cp "$SRC/SKILL.md" "$R_REPO/.agents/skills/ndai-airlock/SKILL.md"
+        if [ ! -f "$R_REPO/replit.md" ] || ! grep -q "NDAI Airlock" "$R_REPO/replit.md" 2>/dev/null; then
+          cat "$SRC/AGENTS.md" >> "$R_REPO/replit.md"
         fi
-        install_repo_git_hook "$TARGET_REPO"
+        install_repo_git_hook "$R_REPO"
       fi
-      say "  [ok] replit      -> $HOME/.agents/skills/ndai-aegis/SKILL.md (repo-instruction + pre-commit)"
+      say "  [ok] replit      -> $HOME/.agents/skills/ndai-airlock/SKILL.md (repo-instruction + pre-commit)"
       ;;
     bolt)
-      mkdir -p "$HOME/.agents/skills/ndai-aegis"
-      cp "$SRC/SKILL.md" "$HOME/.agents/skills/ndai-aegis/SKILL.md"
-      if [ -n "$TARGET_REPO" ] && [ -d "$TARGET_REPO" ] && [ "$TARGET_REPO" != "$SRC" ]; then
-        mkdir -p "$TARGET_REPO/.bolt" "$TARGET_REPO/.agents/skills/ndai-aegis"
-        cp "$SRC/SKILL.md" "$TARGET_REPO/.agents/skills/ndai-aegis/SKILL.md"
-        cp "$SRC/web/aegis-webmcp.js" "$TARGET_REPO/.bolt/aegis-webmcp.js"
-        if [ ! -f "$TARGET_REPO/.bolt/prompt" ] || ! grep -q "NDAI Aegis" "$TARGET_REPO/.bolt/prompt" 2>/dev/null; then
-          cat "$SRC/AGENTS.md" >> "$TARGET_REPO/.bolt/prompt"
+      mkdir -p "$HOME/.agents/skills/ndai-airlock"
+      cp "$SRC/SKILL.md" "$HOME/.agents/skills/ndai-airlock/SKILL.md"
+      B_REPO="${TARGET_REPO:-$PWD}"
+      if [ -n "$B_REPO" ] && [ -d "$B_REPO/.git" ] && [ "$B_REPO" != "$SRC" ]; then
+        mkdir -p "$B_REPO/.bolt" "$B_REPO/.agents/skills/ndai-airlock"
+        cp "$SRC/SKILL.md" "$B_REPO/.agents/skills/ndai-airlock/SKILL.md"
+        cp "$SRC/web/airlock-webmcp.js" "$B_REPO/.bolt/airlock-webmcp.js"
+        if [ ! -f "$B_REPO/.bolt/prompt" ] || ! grep -q "NDAI Airlock" "$B_REPO/.bolt/prompt" 2>/dev/null; then
+          cat "$SRC/AGENTS.md" >> "$B_REPO/.bolt/prompt"
         fi
-        install_repo_git_hook "$TARGET_REPO"
+        install_repo_git_hook "$B_REPO"
       fi
-      say "  [ok] bolt        -> $HOME/.agents/skills/ndai-aegis/SKILL.md (repo-instruction + WebMCP + pre-commit)"
+      say "  [ok] bolt        -> $HOME/.agents/skills/ndai-airlock/SKILL.md (repo-instruction + WebMCP + pre-commit)"
       ;;
     pi)
-      write_ts_extension "$HOME/.pi/agent/extensions/ndai-aegis.ts" pi
-      say "  [ok] pi          -> $HOME/.pi/agent/extensions/ndai-aegis.ts"
+      write_ts_extension "$HOME/.pi/agent/extensions/ndai-airlock.ts" pi
+      say "  [ok] pi          -> $HOME/.pi/agent/extensions/ndai-airlock.ts"
       ;;
     omp)
-      write_ts_extension "$HOME/.omp/agent/extensions/ndai-aegis.ts" omp
+      write_ts_extension "$HOME/.omp/agent/extensions/ndai-airlock.ts" omp
       mkdir -p "$HOME/.omp/agent"
-      cat > "$HOME/.omp/agent/aegis-cost-overlay.yml" <<'EOF_OMP'
-# NDAI Aegis Declarative Cost-Tiering Overlay (public GA models only)
+      cat > "$HOME/.omp/agent/airlock-cost-overlay.yml" <<'EOF_OMP'
+# NDAI Airlock Declarative Cost-Tiering Overlay (public GA models only)
 modelRoles:
   smol: gemini-3.8-flash
   default: claude-sonnet-4-6
   plan: claude-opus-4-6
 EOF_OMP
-      say "  [ok] omp         -> $HOME/.omp/agent/extensions/ndai-aegis.ts + aegis-cost-overlay.yml"
+      say "  [ok] omp         -> $HOME/.omp/agent/extensions/ndai-airlock.ts + airlock-cost-overlay.yml"
       ;;
     git-hooks)
       REPO_DIR="${TARGET_REPO:-$PWD}"
@@ -428,7 +494,7 @@ EOF_OMP
 }
 
 if [ "$TARGET" = "all" ]; then
-  for p in antigravity agy-cli claude-code codex opencode grokbuild replit bolt pi omp git-hooks; do
+  for p in antigravity agy-cli muse claude-code codex gemini-cli opencode grokbuild replit bolt pi omp git-hooks; do
     install_platform "$p"
   done
   if have claude; then

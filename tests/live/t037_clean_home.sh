@@ -15,7 +15,7 @@
 # marketplace moves to <branch>. After the merge, main is 0.2.0 and step 2 has nothing to move.
 set -u
 BRANCH=${1:?usage: t037_clean_home.sh <branch> [evidence file]}
-EVIDENCE=${2:-/home/chris2/factory-hq/evidence/agent-guardrails-T-037/live-run.txt}
+EVIDENCE=${2:-${HOME}/factory-hq/evidence/agent-guardrails-T-037/live-run.txt}
 REPO=$(cd "$(dirname "$0")/../.." && pwd)
 if [ -n "${SIGNIN_ENV:-}" ]; then eval "$SIGNIN_ENV"; unset SIGNIN_ENV; fi
 API_KEY=${ANTHROPIC_API_KEY:-}
@@ -83,7 +83,7 @@ DASH=$T/dash.out
 clean bash -c "$START" >"$DASH" 2>&1 &
 JOB=$!
 exec 9<>"$T/wait.fifo" 2>/dev/null || { mkfifo "$T/wait.fifo"; exec 9<>"$T/wait.fifo"; }
-for _ in $(seq 1 80); do grep -q "Ctrl-C stops it" "$DASH" && break; read -r -t 0.25 -u 9 _ || true; done
+for _ in $(seq 1 80); do grep -q "Ctrl-C stops it" "$DASH" && break; if read -r -t 0.25 -u 9 _; then :; fi; done
 cat "$DASH" >>"$LOG"
 LINK=$(grep -o 'http://127.0.0.1:[0-9]*/?key=[^ ]*' "$DASH" | head -1)
 check test -n "$LINK"

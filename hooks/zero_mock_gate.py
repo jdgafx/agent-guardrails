@@ -1,4 +1,4 @@
-"""Deterministic Zero-Mock / Fake-PASS Pre-Commit Gate for NDAI Aegis.
+"""Deterministic Zero-Mock / Fake-PASS Pre-Commit Gate for NDAI Airlock.
 
 Catches PASS-on-error fallbacks (including inline comments), POSIX || : / || true,
 stub return-true placeholders, and synthetic bypass tokens on staged git index blobs.
@@ -52,9 +52,9 @@ MOCK_RULES = (
 EXEMPT_PATHS = {
     "hooks/zero_mock_gate.py",
     "hooks/pre_exec.sh",
-    "policy/aegis-policy.json",
+    "policy/airlock-policy.json",
     "tests/run_guardrail_tests.sh",
-    "web/aegis-webmcp.js",
+    "web/airlock-webmcp.js",
     "web/index.html",
 }
 
@@ -147,7 +147,7 @@ def scan_files(paths):
 
 
 def main(argv=None):
-    parser = argparse.ArgumentParser(description="NDAI Aegis Zero-Mock / Fake-PASS Gate")
+    parser = argparse.ArgumentParser(description="NDAI Airlock Zero-Mock / Fake-PASS Gate")
     parser.add_argument("files", nargs="*", help="Code files to scan")
     parser.add_argument("--staged", action="store_true", help="Scan git staged index blobs")
     parser.add_argument("--no-ledger", action="store_true")
@@ -161,7 +161,7 @@ def main(argv=None):
             hits = scan_files(args.files)
             action_label = ",".join(args.files)
     except Exception as exc:
-        sys.stderr.write(f"[NDAI Aegis zero_mock_gate] FAIL-CLOSED: {exc}\n")
+        sys.stderr.write(f"[NDAI Airlock zero_mock_gate] FAIL-CLOSED: {exc}\n")
         return 2
 
     if hits:
@@ -181,7 +181,7 @@ def main(argv=None):
                     reason=f"Detected {len(hits)} mock/stub fallback(s)",
                 )
             except OSError as exc:
-                sys.stderr.write(f"[NDAI Aegis zero_mock_gate] FAIL-CLOSED ledger error: {exc}\n")
+                sys.stderr.write(f"[NDAI Airlock zero_mock_gate] FAIL-CLOSED ledger error: {exc}\n")
         return 2
     return 0
 

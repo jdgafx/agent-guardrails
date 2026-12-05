@@ -80,10 +80,11 @@ def test_the_word_starts_the_dashboard_and_opens_it(tmp_path):
                 break
             time.sleep(0.1)
         assert opened.read_text() == link  # the browser was asked to open the exact printed link
-        with urllib.request.urlopen(link.replace("/?key=", "/api/status?key="), timeout=10) as r:
+        opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
+        with opener.open(link.replace("/?key=", "/api/status?key="), timeout=10) as r:
             status = json.load(r)
         assert status["policy_ok"] is True and status["log_found"] is False
-        with urllib.request.urlopen(link, timeout=10) as r:
+        with opener.open(link, timeout=10) as r:
             assert b"agent-guardrails" in r.read()
     finally:
         proc.send_signal(signal.SIGINT)
