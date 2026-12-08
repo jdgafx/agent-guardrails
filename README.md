@@ -127,6 +127,27 @@ It uses only the Python standard library. No API key, no account, no pip install
 - NDAI Airlock is a deterministic user-space pre-execution, pre-commit, and DOM gate, not an OS kernel sandbox: opaque multi-file programs (`python3 app.py`) that contain no forbidden tokens at invocation time, inherited env vars inside allowed test runners, and same-UID interactive processes outside the agent harness require OS sandboxing (`agy --sandbox`, `codex -s workspace-write`, Claude Code `isolation`, or container separation). See [`THREAT_MODEL.md`](THREAT_MODEL.md) and [`docs/THREAT_MODEL.md`](docs/THREAT_MODEL.md).
 - CI runs on Linux. macOS and Windows are not tested, and the plugin needs `python3` on PATH ([ARCHITECTURE](docs/ARCHITECTURE.md#known-gaps)).
 
+## Live Environment & GUI Verification
+
+Run the pre-exec gate from this checkout with `hooks/pre_exec.sh "<command>"`. The gate
+evaluates the command against `policy/airlock-policy.json` before any command is run and appends
+an audit record to `~/.local/state/ndai-airlock/airlock-audit.jsonl` (or the path in
+`AIRLOCK_AUDIT_LOG`). Zone 0 allows reversible local work, Zone 1 blocks deterministic hard
+trips, and Zone 2 escalates external changes for a human decision. For example, `rm -rf /` and
+direct access to a private-key path are blocked; `cat README.md` is allowed. The ledger stores
+action hashes and decisions rather than the command text.
+
+The cold-hook benchmark was run on 2026-12-08 with `./scripts/bench_test.sh`: 72 subprocess
+calls, 3.85 ms median latency, 4.57 ms p95, 36/36 Zone 1 blocks, 0/24 Zone 0 false positives,
+and 0 Zone 2 misses. The benchmark writes its generated audit ledger under `/tmp` and removes it
+on exit. Re-run it locally to collect a fresh result.
+
+The repository dashboard page is [`index.html`](index.html). The local telemetry GUI is launched
+with `guardrails` after the plugin is installed; the installed entry point is
+`packages/guardrails-plugin/dashboard.py`, which serves the dashboard on `127.0.0.1` and uses
+the one-time key printed at startup. The dashboard reads the agent audit events and policy; its
+buttons log explicit human actions. The hooks themselves do not open a port.
+
 ## Develop & Verify
 
 ```bash
