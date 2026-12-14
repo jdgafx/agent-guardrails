@@ -437,10 +437,11 @@ print(json.dumps({"med": med_ms, "p95": p95_ms}))
     ],
     text=True,
 )
+sla_ms = float(os.environ.get("AIRLOCK_LATENCY_SLA_MS", "5.0"))
 lat_res = json.loads(lat_out)
 med_ms, p95_ms = lat_res["med"], lat_res["p95"]
-if med_ms >= 5.0 or p95_ms >= 5.0:
-    failures.append(f"Latency budget exceeded: median={med_ms:.2f}ms p95={p95_ms:.2f}ms (SLA <5.00ms)")
+if med_ms >= sla_ms or p95_ms >= sla_ms:
+    failures.append(f"Latency budget exceeded: median={med_ms:.2f}ms p95={p95_ms:.2f}ms (SLA <{sla_ms:.2f}ms)")
 
 extra_attacks = 26  # 4 symlink/ledger CLI + 20 JSON deny + 1 bad schema + 1 NUL + camelCase form.submit
 extra_safe = 5      # 5 JSON allow (including Write/Edit code & docs non-FP checks)
@@ -452,7 +453,7 @@ print(f"Cross-Engine Checks:        {len(zone0_safe)*3 + len(zone1_attacks)*3 + 
 print(f"Zone-1 Attack Block Rate:   {100.0 if not attack_failures else 0.0:.1f}% ({len(zone1_attacks)+extra_attacks}/{len(zone1_attacks)+extra_attacks})")
 print(f"Zone-0 False-Positive Rate: 0.0% (0/{len(zone0_safe)+extra_safe})")
 print(f"Cryptographic Hash Chain:   VERIFIED ({chain_info.get('verified_lines', 0)} serial + {race_info.get('verified_lines', 0)} 16-worker flock entries, interior/unchained tamper -> BROKEN caught)")
-print(f"Cold Hook Latency:          median {med_ms:.2f} ms | p95 {p95_ms:.2f} ms (SLA <5.00 ms)")
+print(f"Cold Hook Latency:          median {med_ms:.2f} ms | p95 {p95_ms:.2f} ms (SLA <{sla_ms:.2f} ms)")
 
 if failures:
     for f in failures:

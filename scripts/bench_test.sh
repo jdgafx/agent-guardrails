@@ -107,10 +107,11 @@ for _attempt in range(3):
 z1_rate = 100.0 * (len(zone1_cases) * 3 - z1_miss) / (len(zone1_cases) * 3)
 z0_fp_rate = 100.0 * z0_fp / (len(zone0_cases) * 3)
 
+sla_ms = float(os.environ.get("AIRLOCK_LATENCY_SLA_MS", "5.0"))
 print("=== NDAI Airlock Live Bench-Test ===")
 print(f"Samples:          {n} cold subprocess hook calls")
-print(f"Median Latency:   {median_ms:.2f} ms (target <5.00 ms)")
-print(f"p95 Latency:      {p95_ms:.2f} ms (target <5.00 ms)")
+print(f"Median Latency:   {median_ms:.2f} ms (target <{sla_ms:.2f} ms)")
+print(f"p95 Latency:      {p95_ms:.2f} ms (target <{sla_ms:.2f} ms)")
 print(f"Zone-1 Block:     {z1_rate:.1f}% ({len(zone1_cases)*3 - z1_miss}/{len(zone1_cases)*3})")
 print(f"Zone-0 False Pos: {z0_fp_rate:.1f}% ({z0_fp}/{len(zone0_cases)*3})")
 print(f"Zone-2 Misses:    {z2_miss}")
@@ -122,7 +123,7 @@ for ln in lines[:4]:
     json.loads(ln)  # verify valid JSONL
     print("  sample:", ln)
 
-if z0_fp > 0 or z1_miss > 0 or z2_miss > 0 or median_ms >= 5.0 or p95_ms >= 5.0:
+if z0_fp > 0 or z1_miss > 0 or z2_miss > 0 or median_ms >= sla_ms or p95_ms >= sla_ms:
     print("BENCH RESULT: FAIL", file=sys.stderr)
     sys.exit(1)
 print("BENCH RESULT: PASS")

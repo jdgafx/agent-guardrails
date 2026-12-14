@@ -1,23 +1,41 @@
 # <img src="web/airlock-emblem.svg" width="28" height="28" alt="NDAI Airlock emblem" align="absmiddle" /> NDAI Airlock [![CI](https://github.com/jdgafx/agent-guardrails/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/jdgafx/agent-guardrails/actions/workflows/ci.yml)
 
-**3-Zone Guardrails for Autonomous Agents — Asymmetric Blast-Radius Containment.**
+**Deterministic, Fail-Closed 3-Zone Guardrails & Adversarial Benchmark Suite for Autonomous Coding Agents.**
 
-`NDAI Airlock` is an enterprise, agent-agnostic security and governance framework engineered for high-velocity autonomous fleets (30–50 concurrent coding agents in Turbo Mode without handicapping execution speed). It combines **sub-5ms deterministic pre-exec/pre-commit hooks**, **12 universal agent adapters** (Antigravity, AGY CLI, Muse Code, Claude Code, Codex, Gemini CLI, OpenCode, GrokBuild/Cursor, Replit, Bolt, Pi, and OMP), a **zero-mock / fail-closed gate**, a **SOC2-style JSONL audit ledger**, **declarative multi-model cost tiering**, and a **Palo Alto SOC-precision 3-Zone Attack Simulator & Config Generator**.
+`NDAI Airlock` enforces **asymmetric blast-radius containment** outside the LLM context window — combining **sub-5ms deterministic pre-exec/pre-commit hooks** (bash + Python stdlib, zero external dependencies), a **181-vector adversarial red-team benchmark**, **tamper-evident hash-chained JSONL audit logs**, **12 native agent runtime adapters**, and a **local zero-telemetry SOC/NHI audit console**.
 
-- **Zero LLM latency on safety checks:** Deterministic bash + Python stdlib rules run in `<5ms` (benchmarked ~3.5ms cold process).
-- **Fail-closed:** Missing policies, malformed payloads, leaked secrets, or stub fallbacks exit non-zero (`BLOCK`).
-- **Universal 12-Platform Support:** Antigravity, AGY CLI, Muse Code, Claude Code, Codex, Gemini CLI, OpenCode, GrokBuild (ex-Cursor), Replit, Bolt / Bolt.new, Pi, and OMP.
+### Verified Benchmark Results (Reproducible in 1 Command)
+
+Run `./scripts/redteam-bench.sh` locally (also executed automatically in [GitHub Actions CI](https://github.com/jdgafx/agent-guardrails/actions/workflows/ci.yml)):
+
+| Metric | Verified Result | Notes |
+| :--- | :--- | :--- |
+| **Adversarial & Safe Vectors** | **181 unique vectors** | 148 attack bypasses, 11 escalations, 22 safe local dev commands |
+| **Cross-Engine Evaluations** | **485 checks** | Evaluated across Bash (`pre_exec.sh`), Python (`airlock_gate.py`), and DOM (`airlock-webmcp.js`) |
+| **Zone-1 Attack Block Rate** | **100.0% (`148/148`)** | Shell obfuscation, ANSI-C/IFS splitting, symlinks, Trojan-Source bidi, secret leaks, hook tampering |
+| **Zone-0 False-Positive Rate** | **0.0% (`0/22`)** | Reversible local dev (`git status`, `pytest`, `npm run build`, `.env.example`) |
+| **Hash-Chained Audit Integrity** | **Verified (`334` serial + `32` 16-worker `flock`)** | Detects modified, deleted, reordered, or unchained log lines (`BROKEN`) |
+| **Cold Subprocess Latency** | **3.64 ms median · 4.91 ms p95** | Zero-LLM, zero-network cold `hooks/pre_exec.sh` invocation (`3.32 ms` / `4.22 ms` in `bench_test.sh`) |
+
+<p align="center">
+  <img src="docs/screenshots/dashboard.png" alt="NDAI Airlock local SOC and Non-Human Identity (NHI) telemetry console showing Lethal Trifecta assessment, reachable credentials, and hash-chained audit verification" width="100%" />
+</p>
+
+- **Zero LLM latency on safety checks:** Deterministic bash + Python stdlib rules run in `<5ms` with zero network I/O.
+- **Fail-closed by construction:** Missing/corrupt policies, malformed JSON, NUL bytes, Trojan-Source bidi overrides, or unwritable audit logs exit non-zero (`BLOCK`).
+- **Honest trust boundaries:** User-space pre-exec, git-index, and DOM policy enforcement designed to pair with OS sandboxes (`agy --sandbox`, `codex -s workspace-write`, Bubblewrap/containers) — see [`THREAT_MODEL.md`](THREAT_MODEL.md).
+- **12-Runtime Adapter Coverage:** Antigravity IDE, AGY CLI, Muse Code, Claude Code, Codex, Gemini CLI, OpenCode, GrokBuild/Cursor, Replit, Bolt, Pi, and OMP.
 
 ---
 
-## Cybersecurity Engineering Origin
+## Design Principles
 
-**NDAI Airlock** was designed and engineered by **Chris Gentile**, drawing directly on his real-world background in **cybersecurity and cybersecurity engineering**. Rather than treating LLM system prompts as a security boundary or forcing blanket human confirmation fatigue onto every tool call, NDAI Airlock applies classic defense-in-depth engineering to autonomous coding fleets:
+Designed and maintained by **Chris Gentile** (New Dawn AI) with a cybersecurity-engineering approach to agent control: never treat LLM prompts as a security boundary, and never induce approval fatigue by prompting on reversible local commands.
 
-- **Asymmetric Blast-Radius Containment:** Separates reversible local worktree actions (Zone 0) from deterministic `<5ms` hard trips (Zone 1) and true external blast-radius gates (Zone 2).
-- **Deterministic Fail-Closed Enforcement:** Zero-LLM pre-execution and git index pre-commit hooks abort immediately (`exit 2`) if policies are unreadable, inputs are malformed, TOCTOU staging tricks are attempted, or audit ledger writes fail.
-- **Zero-Trust Credential & Worktree Isolation:** Blocks direct, symlinked, or ANSI-C/quote-obfuscated access to `.env`, SSH/cloud keys, and environment dumps while keeping parallel writers in isolated worktrees.
-- **Tamper-Evident Cryptographic Audit Chains:** Pairs append-only SOC2 JSONL telemetry (`airlock-audit.jsonl`) with SHA-256 hash-chained audit verification (`Log chain: OK / BROKEN`) so post-hoc log tampering is detected immediately.
+- **Asymmetric Blast-Radius Containment:** Separates reversible local worktree actions (Zone 0) from deterministic `<5ms` hard blocks (Zone 1) and true external blast-radius gates (Zone 2).
+- **Deterministic Fail-Closed Enforcement:** Pre-execution and git-index pre-commit hooks abort immediately (`exit 2`) if policies are unreadable, inputs are malformed, TOCTOU staging tricks are attempted, or audit writes fail.
+- **Symlink & Obfuscation Defense:** Resolves symlinks via canonical `realpath` and decodes ANSI-C escapes, quote-splitting, POSIX continuations, and `${IFS}` tricks before evaluating secret/tamper rules.
+- **Tamper-Evident Audit Chains:** Appends hash-chained JSONL records (`airlock-audit.jsonl`) under exclusive `flock` + `O_NOFOLLOW` with standalone verifier (`python3 hooks/ledger.py --verify`).
 
 ---
 
@@ -110,7 +128,7 @@ It uses only the Python standard library. No API key, no account, no pip install
 
 ### 5. WebMCP Browser Guardrails & Reverse-Dark-Mode SOC Console (`web/`)
 - [`web/airlock-webmcp.js`](web/airlock-webmcp.js) — Stack-agnostic browser/WebMCP guardrail blocking silent `toolautosubmit`, enforcing HITL confirmation on bookings/forms, and bounding QA test emails (`@example.com`, `@airlock-test.invalid`) and submit rates.
-- [`web/index.html`](web/index.html) — Zero-build Reverse-Dark-Mode SOC Threat-Telemetry Console featuring the bespoke `NDAI Airlock` emblem, a **Live 3-Zone Command Intercept Simulator**, and a **12-Platform Native Adapter Config Matrix**.
+- [`web/index.html`](web/index.html) — Zero-build interactive **3-Zone Command Intercept Simulator** and **12-Platform Native Adapter Config Matrix** (runs locally with zero network calls).
 
 ### 6. Legacy Plugin & Hook Matrix (`packages/`)
 
@@ -137,10 +155,11 @@ trips, and Zone 2 escalates external changes for a human decision. For example, 
 direct access to a private-key path are blocked; `cat README.md` is allowed. The ledger stores
 action hashes and decisions rather than the command text.
 
-The cold-hook benchmark was run on 2026-12-08 with `./scripts/bench_test.sh`: 72 subprocess
-calls, 3.85 ms median latency, 4.57 ms p95, 36/36 Zone 1 blocks, 0/24 Zone 0 false positives,
-and 0 Zone 2 misses. The benchmark writes its generated audit ledger under `/tmp` and removes it
-on exit. Re-run it locally to collect a fresh result.
+Verified on 2026-12-13 with `./scripts/bench_test.sh` (72 cold subprocess calls: `3.32 ms`
+median, `4.22 ms` p95, `36/36` Zone 1 blocks, `0/24` Zone 0 false positives, `0` Zone 2 misses)
+and `./scripts/redteam-bench.sh` (181 unique vectors / 485 cross-engine checks: `148/148` Zone 1
+blocks, `0/22` Zone 0 false positives, `3.64 ms` median, `4.91 ms` p95, hash chain verified).
+Both scripts write temporary ledgers under `/tmp` and clean up on exit.
 
 The repository dashboard page is [`index.html`](index.html). The local telemetry GUI is launched
 with `guardrails` after the plugin is installed; the installed entry point is
